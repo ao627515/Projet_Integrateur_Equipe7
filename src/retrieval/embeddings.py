@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import os
+import site
 import sys
 import time
 from pathlib import Path
@@ -58,17 +59,50 @@ _DLL_DIR_HANDLES: list[Any] = []
 
 
 def prepare_gpu_runtime() -> None:
-    """Enregistre les répertoires DLL NVIDIA du venv et précharge les bibliothèques CUDA."""
-    nvidia_root = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
-    if nvidia_root.exists():
+    """Enregistre les bibliothèques NVIDIA du venv/système (Windows & Linux/Colab) et précharge CUDA."""
+    candidate_roots: list[Path] = [Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"]
+    try:
+        for sp in site.getsitepackages():
+            candidate_roots.append(Path(sp) / "nvidia")
+    except Exception:
+        pass
+
+    seen_dirs: set[str] = set()
+    win_dirs: list[str] = []
+    linux_dirs: list[str] = []
+    for root in candidate_roots:
+        if not root.exists():
+            continue
+        for bin_dir in root.glob("*/bin"):
+            s = str(bin_dir)
+            if s not in seen_dirs:
+                seen_dirs.add(s)
+                win_dirs.append(s)
+        for lib_dir in root.glob("*/lib"):
+            s = str(lib_dir)
+            if s not in seen_dirs:
+                seen_dirs.add(s)
+                linux_dirs.append(s)
+
+    if win_dirs:
         path_entries = os.environ.get("PATH", "")
-        for bin_dir in nvidia_root.glob("*/bin"):
-            bin_str = str(bin_dir)
+        for bin_str in win_dirs:
             if hasattr(os, "add_dll_directory"):
-                _DLL_DIR_HANDLES.append(os.add_dll_directory(bin_str))
+                try:
+                    _DLL_DIR_HANDLES.append(os.add_dll_directory(bin_str))
+                except OSError:
+                    pass
             if bin_str not in path_entries:
                 path_entries = f"{bin_str}{os.pathsep}{path_entries}" if path_entries else bin_str
         os.environ["PATH"] = path_entries
+
+    if linux_dirs:
+        ld_entries = os.environ.get("LD_LIBRARY_PATH", "")
+        for lib_str in linux_dirs:
+            if lib_str not in ld_entries:
+                ld_entries = f"{lib_str}{os.pathsep}{ld_entries}" if ld_entries else lib_str
+        os.environ["LD_LIBRARY_PATH"] = ld_entries
+
     try:
         import onnxruntime as ort
 

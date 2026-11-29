@@ -67,6 +67,12 @@ cp .env.example .env   # puis renseigner LLM_API_KEY en local
 - **GPU multi-constructeurs / repli CPU :** le code détecte automatiquement CUDA (NVIDIA), ROCm (AMD Linux), DirectML (AMD/Intel sous Windows) et CoreML (Apple Silicon), avec repli automatique sur CPU. Pour activer l'accélération hors NVIDIA, installez `onnxruntime-directml` (Windows) ou `onnxruntime-rocm` (Linux).
 - **Modèles pré-entraînés (`.cache/fastembed/`) :** au premier lancement complet avec embeddings et Cross-Encoder, environ **4,6 Go** sont téléchargés automatiquement depuis HuggingFace avec barres de progression (prévoir ~5 Go d'espace disque libre et une connexion internet). Les exécutions suivantes utilisent le cache local sans réseau. Les tests unitaires (`unittest`) et l'option `--no-semantic` fonctionnent immédiatement hors ligne.
 
+### Exécution sur Google Colab (CPU ou GPU)
+
+Les notebooks [notebooks/01_exploration.ipynb](notebooks/01_exploration.ipynb) et [notebooks/02_modelisation.ipynb](notebooks/02_modelisation.ipynb) s'exécutent directement sur Google Colab sans modification :
+1. Ouvrez `notebooks/02_modelisation.ipynb` sur Colab (onglet GitHub) en environnement **CPU** ou **GPU T4**.
+2. Cliquez sur **Exécution → Tout exécuter** : la première cellule clone automatiquement le dépôt (si absent), détecte le mode CPU/GPU, installe les dépendances manquantes (`requirements-colab.txt` / `onnxruntime-gpu` si GPU) et lance toute la chaîne de modélisation.
+
 ## Utilisation des scripts (`scripts/`)
 
 Toutes les commandes ci-dessous s'exécutent depuis le dossier `Projet_Integrateur_Equipe7/` (auto-détection GPU CUDA avec repli automatique sur CPU).

@@ -31,7 +31,7 @@ from src.retrieval.catalog import (
     build_default_tuning_specs,
 )
 from src.retrieval.config import RetrievalExperimentConfig
-from src.retrieval.embeddings import resolve_onnx_providers
+from src.retrieval.embeddings import prepare_gpu_runtime, resolve_onnx_providers
 from src.retrieval.evaluation import (
     build_group_ids,
     classify_case_6,
@@ -481,6 +481,23 @@ class RetrievalTests(unittest.TestCase):
             fig_path = plot_refusal_benchmark(rows, figures_dir=Path(tmpdir))
             self.assertTrue(fig_path.exists())
             self.assertGreater(fig_path.stat().st_size, 0)
+
+    def test_prepare_gpu_runtime_and_auto_provider_resolution(self) -> None:
+        # Ne doit jamais lever d'exception, même sans DLL/lib CUDA présentes
+        prepare_gpu_runtime()
+        provs_gpu, dev_gpu = resolve_onnx_providers(
+            "auto",
+            available_providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+        )
+        self.assertEqual(provs_gpu, ["CUDAExecutionProvider", "CPUExecutionProvider"])
+        self.assertEqual(dev_gpu, "cuda")
+
+        provs_cpu, dev_cpu = resolve_onnx_providers(
+            "auto",
+            available_providers=["CPUExecutionProvider"],
+        )
+        self.assertEqual(provs_cpu, ["CPUExecutionProvider"])
+        self.assertEqual(dev_cpu, "cpu")
 
 
 if __name__ == "__main__":
