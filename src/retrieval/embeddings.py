@@ -136,6 +136,8 @@ def load_fastembed_session(
 ) -> tuple[Any, list[str], str]:
     """Charge (et télécharge si besoin) une session ONNX FastEmbed avec journal de progression."""
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    if show_progress:
+        os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "0")
     cache_dir.mkdir(parents=True, exist_ok=True)
     if active_device == "cuda":
         prepare_gpu_runtime()

@@ -68,7 +68,21 @@ def _build_question_features(
     dense_times: list[float] = []
     rerank_times: list[float] = []
 
-    for it in val_items:
+    items_iter: Any = val_items
+    if len(val_items) > 10:
+        try:
+            from tqdm.auto import tqdm
+
+            items_iter = tqdm(
+                val_items,
+                total=len(val_items),
+                desc="Ablation refus (Cross-Encoder)",
+                leave=False,
+            )
+        except ImportError:
+            pass
+
+    for it in items_iter:
         q = extract_question_text(it)
         statuts.append(_statut_champ(it))
 
