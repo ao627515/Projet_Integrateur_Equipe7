@@ -30,6 +30,12 @@ models/*.pth
 models/*.safetensors
 models/*.gguf
 models/*.onnx
+models/*.npy
+
+# Documents de travail Word / PDF (jamais versionnés)
+*.docx
+*.pdf
+~$*
 
 # Système, IDE & fichiers temporaires
 scratch/
