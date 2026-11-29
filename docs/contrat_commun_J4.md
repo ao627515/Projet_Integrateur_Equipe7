@@ -84,4 +84,13 @@ Les lignes sont ajoutées par `ecrire_journal` (A1), jamais à la main.
 - Interdit dans le dépôt : fichiers `.docx`, `.pdf`, `~$*`, `.env`, clés d'API, données personnelles, plongements calculés (`models/*.npy`).
 - Messages de commit courts, explicites, en français.
 
+## 7. Environnement Python
+
+- L'environnement du projet est géré avec **uv** (installation : https://docs.astral.sh/uv/getting-started/installation/).
+- Installer ou mettre à jour l'environnement : `uv sync` (crée `.venv`, non versionné). Dans VS Code, choisir `.venv\Scripts\python.exe` comme noyau du notebook.
+- Ajouter une bibliothèque : `uv add <nom>`, jamais `pip install` (sinon `pyproject.toml` n'en garde pas la trace). Prévenir l'équipe, car `pyproject.toml` est partagé.
+- `requirements.txt` est produit par uv, jamais écrit à la main. Après chaque `uv add` :
+  `uv export --format requirements-txt --no-hashes --no-emit-project --no-group gpu -o requirements.txt`
+- Sur Colab : `pip install -r requirements.txt`.
+
 
