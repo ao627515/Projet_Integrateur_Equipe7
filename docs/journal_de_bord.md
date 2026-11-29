@@ -19,9 +19,9 @@ Ce journal consigne l'avancement technique, les décisions prises à l'issue des
 
 ## Évolutions par rapport au plan initial (`docs/plan_projet.md`)
 
-1. **Sorties conservées dans le notebook d'exploration (`notebooks/01_exploration.ipynb`) :**
+1. **Sorties conservées dans les notebooks (`notebooks/01_exploration.ipynb` et `notebooks/02_modelisation.ipynb`) :**
    - *Plan initial :* `docs/plan_projet_synthese.md` indiquait de vider les sorties des notebooks avant commit.
-   - *Décision retenue :* nous conservons les sorties et les `13` graphiques intégrés dans `notebooks/01_exploration.ipynb` afin que le diagnostic reste directement lisible sur GitHub, tout en maintenant les fichiers PNG exportés à jour dans `reports/figures/`.
+   - *Décision retenue :* nous conservons les sorties et les graphiques intégrés (`13` figures d'exploration et `5` figures de modélisation) afin que les analyses restent directement lisibles sur GitHub, tout en maintenant les fichiers PNG exportés à jour dans `reports/figures/`.
 2. **Avancement des risques `R1` et `R2` :**
    - **Risque `R1` (jeu d'évaluation) :** le statut *« attente juriste »* noté dans `docs/plan_projet.md` est levé (`270/270` fiches validées) ; `scripts/qa_and_split_dataset.py --mode full --split` a gelé `validation.json` (`189`) et `test.json` (`81`) avec `Erreurs=0`, `Fuites=0` et `0` fuite de `famille_id` (`reports/rapport_qa_split.md`).
    - **Risque `R2` (qualité OCR du corpus) :** l'audit exploratoire a complété le contrôle initial (`441/441` présents) en éliminant `61` défauts résiduels de découpage et de marge (`17` débuts tronqués, `23` fins sans ponctuation, `20` caractères parasites, `4` mots collés), verrouillés par `tests/test_corpus_quality.py` (`5/5` tests passés).

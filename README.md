@@ -23,13 +23,13 @@ Projet_Integrateur_Equipe7/
 │   ├── raw/                  # Données brutes officielles (jamais modifiées)
 │   ├── overrides_articles.json # Correctifs vérifiés sur images de pages PDF
 │   └── processed/            # Corpus structuré (441 articles CSV/JSON), jeu d'évaluation et splits validation/test
-├── scripts/                  # Scripts CLI : extraction OCR (extract_code_pdf_ocr.py) et QA/split (qa_and_split_dataset.py)
+├── scripts/                  # Scripts CLI : OCR (extract_code_pdf_ocr.py), QA/split (qa_and_split_dataset.py) et recherche (run_retrieval_experiments.py)
 ├── notebooks/                # Exploration , baseline BM25 , comparaisons
 ├── src/                      # Code Python réutilisable (ingestion, retrieval, generation, evaluation, app)
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (test_corpus_quality.py : intégrité 1..441, métriques, citations)
+└── tests/                    # Tests automatisés (test_corpus_quality.py et test_retrieval.py : 14 tests hors ligne)
 ```
 
 ## Documentation clé
@@ -109,7 +109,7 @@ uv run python scripts/qa_and_split_dataset.py \
 
 ### 3. Comparaison des moteurs de recherche sur `validation.json` (`scripts/run_retrieval_experiments.py`)
 
-Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses et les fusions hybrides sur `validation.json` uniquement (`test.json` reste verrouillé) et ajoutons les résultats horodatés dans `reports/journal_experiences.csv` :
+Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses, les fusions hybrides réglées hors-pli, le reclassement Cross-Encoder et l'ablation du refus sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` :
 
 ```bash
 # Suite complète (embeddings GPU/CPU auto-détecté) + génération des figures :

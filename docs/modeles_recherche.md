@@ -11,11 +11,12 @@ L'analyse exploratoire (`reports/rapport_exploration.md`) a établi deux contrai
 1. **Faible recouvrement lexical :** les questions rédigées `aveugle` (sans accès à la loi) ne partagent en moyenne que **8,7 %** de mots bruts avec l'article attendu (13,3 % après retrait des mots vides et racinisation).
 2. **Formes numériques variées :** **19,7 %** des articles écrivent des nombres en toutes lettres (*quarante-huit*, *quinze jours*), alors que les utilisateurs tapent plus souvent des chiffres (`48h`, `15 jours`).
 
-Pour démontrer chaque gain causalement sans multiplier aveuglément les essais sur 189 questions, les modèles sont organisés en **quatre familles** avec trois candidats contrastés dans les deux grandes approches (vectorielle et sémantique) :
+Pour démontrer chaque gain causalement sans multiplier aveuglément les essais sur 189 questions, les modèles sont organisés en **cinq étapes** avec trois candidats contrastés dans les deux grandes approches (vectorielle et sémantique) :
 1. **Références brutes :** plancher sans prétraitement (`Ref 1`, `Ref 2`).
 2. **Modèles lexicaux vectoriels (`TF-IDF`) et probabilistes (`BM25`) enrichis :** mesure de l'apport du prétraitement français, des métadonnées et des n-grammes (`M1` à `M3`).
 3. **Modèles sémantiques denses (`Embeddings`) :** comparaison de trois tailles contrastées (`M6a`, `M6b`, `M6c`) pour franchir le plafond lexical.
 4. **Modèles hybrides et stratégies de fusion :** combinaison du classement lexical et du classement sémantique (`M4`, `M5`, `M7`) avec réglage automatique hors-pli des poids (`tune_candidates_oof`).
+5. **Reclassement Cross-Encoder et ablation du refus (`Modele 8`, `A` à `D`) :** relecture conjointe `(question, article)` sur les 15 meilleurs candidats de l'hybride et comparaison hors-pli de quatre filtres de refus hors champ.
 
 ---
 
@@ -104,7 +105,7 @@ Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par ra
 | **`Modele 5 : Hybride RRF (BM25 + TF-IDF char)`** | `BM25 enrichi` + `TF-IDF char (3-5)` (`w=0.5/0.5`, `rrf_k=60`) | Complémentarité entre mots racinisés et tolérance orthographique (`34,2 %`, `0,7 %` couv. insuffisante). | `34,6 % (± 10,7)` | `34,2 % (± 7,5)` |
 | **`Reglage OOF : Hybride (BM25 + TF-IDF char)`** | Grille 16 comb. (`rrf`/`weighted`, `w_bm25 ∈ 0.1..0.6`), `dominant=weighted, w=0.4` | Sommet des approches purement lexicales (`35,0 %`), utile pour prouver la limite des approches sans embeddings. | `35,5 % (± 10,3)` | `35,0 % (± 8,0)` |
 | **`Modele 7 : Hybride RRF (BM25 + Embeddings)`** | `BM25 enrichi` + `multilingual-e5-large` (`w=0.5/0.5`, `rrf_k=60`) | À poids égal (`0,5 / 0,5`), BM25 ramène du bruit lexical et dégrade le classement dense (`51,5 %` contre `60,9 %`). | `54,2 % (± 7,7)` | `51,5 % (± 7,5)` |
-| **`Reglage OOF : Hybride (BM25 + Embeddings)`** | Grille 24 comb. (`rrf` + `weighted`, `w_bm25 ∈ 0.1..0.6`), `dominant=weighted, w_bm25=0.1` | Avec un faible appui lexical (`10 %` BM25 + `90 %` E5-large), `BM25` départage les articles contenant des termes techniques exacts sans gêner la sémantique : **meilleur système global** (`+44,5` / `+40,8` pts sur `TF-IDF brut`, `70/140` acceptations complètes, variance réduite à `± 5,4 / ± 5,3`). | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** |
+| **`Reglage OOF : Hybride (BM25 + Embeddings)`** | Grille 24 comb. (`rrf` + `weighted`, `w_bm25 ∈ 0.1..0.6`), `dominant=weighted, w_bm25=0.1` | Avec un faible appui lexical (`10 %` BM25 + `90 %` E5-large), `BM25` départage les articles contenant des termes techniques exacts sans gêner la sémantique : **meilleur système de 1er étage (avant Cross-Encoder)** (`+44,5` / `+40,8` pts sur `TF-IDF brut`, `70/140` acceptations complètes, variance réduite à `± 5,4 / ± 5,3`). | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** |
 
 ---
 
