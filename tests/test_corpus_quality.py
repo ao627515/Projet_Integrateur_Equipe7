@@ -7,12 +7,16 @@ import json
 import re
 import unittest
 import unicodedata
-from pathlib import Path
+from src.common.constants import EXPECTED_ARTICLE_COUNT, EXPECTED_DATASET_TOTAL
+from src.common.paths import (
+    DEFAULT_CORPUS_CSV_PATH,
+    DEFAULT_CORPUS_PATH,
+    DEFAULT_QUESTIONS_PATH,
+)
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-JSON_PATH = PROJECT_ROOT / "data/processed/code_travail_2026_articles_verifies.json"
-CSV_PATH = PROJECT_ROOT / "data/processed/code_travail_2026_articles_verifies.csv"
-QUESTIONS_PATH = PROJECT_ROOT / "data/processed/jeu_evaluation_270.json"
+JSON_PATH = DEFAULT_CORPUS_PATH
+CSV_PATH = DEFAULT_CORPUS_CSV_PATH
+QUESTIONS_PATH = DEFAULT_QUESTIONS_PATH
 
 STANDARD_CHARS_RE = re.compile(
     r"[a-zA-ZÀ-ÿœŒ0-9\s\.,;:!\?'\x22\u2019\u2018\u2014\u2022«»\(\)\[\]\-–/%°\*]"
@@ -33,8 +37,8 @@ class CorpusQualityTests(unittest.TestCase):
         cls.by_num = {a["numero"]: a for a in cls.articles}
 
     def test_completeness_and_continuity(self) -> None:
-        self.assertEqual(len(self.articles), 441)
-        self.assertEqual(sorted(self.by_num.keys()), list(range(1, 442)))
+        self.assertEqual(len(self.articles), EXPECTED_ARTICLE_COUNT)
+        self.assertEqual(sorted(self.by_num.keys()), list(range(1, EXPECTED_ARTICLE_COUNT + 1)))
         for art in self.articles:
             for k, v in art.items():
                 self.assertNotIn(v, (None, "", []), f"Champ vide {k} sur Art. {art['numero']}")
@@ -85,7 +89,7 @@ class CorpusQualityTests(unittest.TestCase):
 
     def test_questions_reference_valid_articles(self) -> None:
         questions = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
-        self.assertEqual(len(questions), 270)
+        self.assertEqual(len(questions), EXPECTED_DATASET_TOTAL)
         for q in questions:
             if q["statut_champ"] == "dans_le_champ":
                 self.assertIn(q["article_principal"], self.by_num, f"Principal invalide {q['id']}")

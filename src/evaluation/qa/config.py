@@ -5,6 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src.common.constants import (
+    DEFAULT_RANDOM_STATE,
+    DEFAULT_TOP_K,
+    EXPECTED_DATASET_TOTAL,
+)
+from src.common.paths import (
+    DEFAULT_CORPUS_PATH,
+    DEFAULT_QA_REPORT_PATH,
+    DEFAULT_QUESTIONS_PATH,
+    PROCESSED_DATA_DIR,
+)
+
 DEFAULT_EXPECTED_FULL_STRATA: dict[str, tuple[int, int, int]] = {
     "dans_le_champ__sans_renvoi": (170, 119, 51),
     "dans_le_champ__renvoi": (30, 21, 9),
@@ -33,10 +45,10 @@ REQUIRED_ITEM_KEYS: frozenset[str] = frozenset(
 class QAConfig:
     """Paramètres d'audit qualité, quotas, seuils et split 70/30."""
 
-    input_path: Path = Path("data/processed/jeu_evaluation_270.json")
-    corpus_path: Path = Path("data/processed/code_travail_2026_articles_verifies.json")
-    out_dir: Path = Path("data/processed")
-    report_path: Path = Path("scratch/rapport_qa.md")
+    input_path: Path = DEFAULT_QUESTIONS_PATH
+    corpus_path: Path = DEFAULT_CORPUS_PATH
+    out_dir: Path = PROCESSED_DATA_DIR
+    report_path: Path = DEFAULT_QA_REPORT_PATH
     annotator_b_path: Path | None = None
     export_jurist_csv: Path | None = None
 
@@ -48,7 +60,7 @@ class QAConfig:
     split: bool = False
     dry_run_split: bool = False
 
-    total_dataset_target: int = 270
+    total_dataset_target: int = EXPECTED_DATASET_TOTAL
     expected_full_strata: dict[str, tuple[int, int, int]] = field(
         default_factory=lambda: dict(DEFAULT_EXPECTED_FULL_STRATA)
     )
@@ -66,7 +78,7 @@ class QAConfig:
     max_overlap_soutenu: float = 0.40
     dup_sim_limit_other: float = 0.75
     dup_sim_limit_same_famille: float = 0.85
-    bm25_top_k: int = 5
+    bm25_top_k: int = DEFAULT_TOP_K
 
     test_ratio: float = 0.30
-    random_state: int = 42
+    random_state: int = DEFAULT_RANDOM_STATE

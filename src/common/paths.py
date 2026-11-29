@@ -1,0 +1,39 @@
+"""Chemins standards du dépôt calculés dynamiquement et garde-fou d'isolation du jeu de test."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
+DATA_DIR: Path = PROJECT_ROOT / "data"
+RAW_DATA_DIR: Path = DATA_DIR / "raw"
+PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
+REPORTS_DIR: Path = PROJECT_ROOT / "reports"
+FIGURES_DIR: Path = REPORTS_DIR / "figures"
+DOCS_DIR: Path = PROJECT_ROOT / "docs"
+SCRATCH_DIR: Path = PROJECT_ROOT / "scratch"
+EMBEDDING_CACHE_DIR: Path = PROJECT_ROOT / ".cache" / "fastembed"
+
+DEFAULT_PDF_ADOBE_PATH: Path = RAW_DATA_DIR / "decret_no2026-0613_code_du_travail_new.pdf"
+DEFAULT_PDF_SCAN_PATH: Path = (
+    RAW_DATA_DIR
+    / "LOI_2026_decret_2026_0613 pf_promulguant_loi_n°013-2026_alp_code_travail_Burkina_Faso_cp.pdf"
+)
+DEFAULT_OVERRIDES_PATH: Path = DATA_DIR / "overrides_articles.json"
+
+DEFAULT_CORPUS_PATH: Path = PROCESSED_DATA_DIR / "code_travail_2026_articles_verifies.json"
+DEFAULT_CORPUS_CSV_PATH: Path = PROCESSED_DATA_DIR / "code_travail_2026_articles_verifies.csv"
+DEFAULT_QUESTIONS_PATH: Path = PROCESSED_DATA_DIR / "jeu_evaluation_270.json"
+DEFAULT_VALIDATION_PATH: Path = PROCESSED_DATA_DIR / "validation.json"
+DEFAULT_TEST_PATH: Path = PROCESSED_DATA_DIR / "test.json"
+DEFAULT_JOURNAL_PATH: Path = REPORTS_DIR / "journal_experiences.csv"
+DEFAULT_QA_REPORT_PATH: Path = SCRATCH_DIR / "rapport_qa.md"
+
+
+def assert_not_test_dataset(path: Path) -> None:
+    """Interdit tout chargement du jeu de test verrouillé pendant la validation et les réglages."""
+    resolved = path.resolve()
+    if resolved == DEFAULT_TEST_PATH.resolve() or resolved.name.lower() == "test.json":
+        raise PermissionError(
+            f"Accès refusé pendant la validation : '{path}' pointe vers le jeu de test verrouillé."
+        )

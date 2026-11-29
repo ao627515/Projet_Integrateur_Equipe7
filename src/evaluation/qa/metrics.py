@@ -8,13 +8,14 @@ from typing import Any
 
 import numpy as np
 
+from src.common.constants import DEFAULT_TOP_K
 from src.common.text import tokenize
 
 
 def evaluate_bm25(
     items: list[dict[str, Any]],
     corpus: dict[int, dict[str, Any]],
-    top_k: int = 5,
+    top_k: int = DEFAULT_TOP_K,
     workers: int = 4,
     max_workers: int = 8,
 ) -> dict[str, Any]:
