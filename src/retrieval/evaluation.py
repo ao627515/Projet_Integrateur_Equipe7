@@ -116,7 +116,20 @@ def compute_all_item_scores(
 ) -> dict[int, tuple[float, float]]:
     """Pré-calcule (Succès@k, Rappel@k) pour chaque index dans_le_champ de val_items."""
     scores_by_idx: dict[int, tuple[float, float]] = {}
-    for idx, it in enumerate(val_items):
+    items_iter: Any = enumerate(val_items)
+    if hasattr(retriever, "candidate_k") and len(val_items) > 10:
+        try:
+            from tqdm.auto import tqdm
+
+            items_iter = tqdm(
+                items_iter,
+                total=len(val_items),
+                desc=f"Évaluation {getattr(retriever, 'name', 'Cross-Encoder')}",
+                leave=False,
+            )
+        except ImportError:
+            pass
+    for idx, it in items_iter:
         if read_field(it, "statut_champ") != "dans_le_champ":
             continue
         res = retriever.search(extract_question_text(it), top_k=top_k)
