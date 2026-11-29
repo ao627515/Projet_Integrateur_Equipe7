@@ -23,13 +23,13 @@ Projet_Integrateur_Equipe7/
 │   ├── raw/                  # Données brutes officielles (jamais modifiées)
 │   ├── overrides_articles.json # Correctifs vérifiés sur images de pages PDF
 │   └── processed/            # Corpus structuré (441 articles CSV/JSON), jeu d'évaluation et splits validation/test
-├── scripts/                  # Scripts CLI : extraction OCR (extract_code_pdf_ocr.py) et QA/split (qa_and_split_dataset.py)
+├── scripts/                  # Scripts CLI : OCR (extract_code_pdf_ocr.py), QA/split (qa_and_split_dataset.py) et recherche (run_retrieval_experiments.py)
 ├── notebooks/                # Exploration , baseline BM25 , comparaisons
 ├── src/                      # Code Python réutilisable (ingestion, retrieval, generation, evaluation, app)
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (test_corpus_quality.py : intégrité 1..441, métriques, citations)
+└── tests/                    # Tests automatisés (test_corpus_quality.py et test_retrieval.py : 14 tests hors ligne)
 ```
 
 ## Documentation clé
@@ -37,7 +37,9 @@ Projet_Integrateur_Equipe7/
 - [docs/consignes_etiquetage.md](docs/consignes_etiquetage.md) : règles d'étiquetage multi-articles, frontière `dans_le_champ` / `hors_champ` / `doute`, renvois externes, traçabilité `origine` et schéma JSON à 26 champs.
 - [docs/architecture_pipeline.md](docs/architecture_pipeline.md) : choix de `RapidOCR`, alternatives/contreparties et guide d'extension modulaire (remplacement d'OCR ou d'étape sans casser le reste).
 - [docs/methode_exploration_donnees.md](docs/methode_exploration_donnees.md) : grille d'exploration textuelle, contrôle qualité post-OCR et critères de conformité légale.
-- [notebooks/01_exploration.ipynb](notebooks/01_exploration.ipynb) et [reports/rapport_exploration.md](reports/rapport_exploration.md) : exploration exécutable des 441 articles et 270 questions, audit avant/après nettoyage et conséquences pour le RAG.
+- [notebooks/01_exploration.ipynb](notebooks/01_exploration.ipynb) et [reports/rapport_exploration.md](reports/rapport_exploration.md) : exploration exécutable des 441 articles et 270 questions, audit avant/après nettoyage et conséquences pour la recherche documentaire.
+- [notebooks/02_modelisation.ipynb](notebooks/02_modelisation.ipynb) et [reports/journal_experiences.csv](reports/journal_experiences.csv) : comparaison complète sur `validation.json` (TF-IDF, BM25, 3 modèles d'embeddings, hybrides, Cross-Encoder, réglage hors-pli et ablation du refus).
+- [docs/modeles_recherche.md](docs/modeles_recherche.md) : fiche détaillée de tous les modèles évalués (fonctionnement, pertinence sur le corpus et résultats comparés).
 
 ## Sources et licences des données
 
@@ -60,6 +62,16 @@ uv sync --group gpu --config-file uv.gpu.toml
 
 cp .env.example .env   # puis renseigner LLM_API_KEY en local
 ```
+
+**Note matériel et premier téléchargement :**
+- **GPU multi-constructeurs / repli CPU :** le code détecte automatiquement CUDA (NVIDIA), ROCm (AMD Linux), DirectML (AMD/Intel sous Windows) et CoreML (Apple Silicon), avec repli automatique sur CPU. Pour activer l'accélération hors NVIDIA, installez `onnxruntime-directml` (Windows) ou `onnxruntime-rocm` (Linux).
+- **Modèles pré-entraînés (`.cache/fastembed/`) :** au premier lancement complet avec embeddings et Cross-Encoder, environ **4,6 Go** sont téléchargés automatiquement depuis HuggingFace avec barres de progression (prévoir ~5 Go d'espace disque libre et une connexion internet). Les exécutions suivantes utilisent le cache local sans réseau. Les tests unitaires (`unittest`) et l'option `--no-semantic` fonctionnent immédiatement hors ligne.
+
+### Exécution sur Google Colab (CPU ou GPU)
+
+Les notebooks [notebooks/01_exploration.ipynb](notebooks/01_exploration.ipynb) et [notebooks/02_modelisation.ipynb](notebooks/02_modelisation.ipynb) s'exécutent directement sur Google Colab sans modification :
+1. Ouvrez `notebooks/02_modelisation.ipynb` sur Colab (onglet GitHub) en environnement **CPU** ou **GPU T4**.
+2. Cliquez sur **Exécution → Tout exécuter** : la première cellule clone automatiquement le dépôt (si absent), détecte le mode CPU/GPU, installe les dépendances manquantes (`requirements-colab.txt` / `onnxruntime-gpu` si GPU) et lance toute la chaîne de modélisation.
 
 ## Utilisation des scripts (`scripts/`)
 
@@ -99,6 +111,28 @@ uv run python scripts/qa_and_split_dataset.py \
   --corpus data/processed/code_travail_2026_articles_verifies.json \
   --mode full --split --out-dir data/processed \
   --report reports/rapport_qa_split.md
+```
+
+### 3. Comparaison des moteurs de recherche sur `validation.json` (`scripts/run_retrieval_experiments.py`)
+
+Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses, les fusions hybrides réglées hors-pli, le reclassement Cross-Encoder et l'ablation du refus sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` :
+
+```bash
+# Suite complète (embeddings GPU/CPU auto-détecté) + génération des figures :
+uv run python scripts/run_retrieval_experiments.py --generate-plots
+
+# Exécution rapide 100 % hors ligne (modèles lexicaux seuls, sans embeddings) :
+uv run python scripts/run_retrieval_experiments.py --no-semantic
+
+# Forcer un périphérique précis (cpu, cuda, dml, rocm, coreml) :
+uv run python scripts/run_retrieval_experiments.py --device cpu
+```
+
+### 4. Tests automatisés (`tests/`)
+
+```bash
+# Exécution complète (100 % hors ligne, aucun modèle lourd téléchargé) :
+uv run python -m unittest discover -s tests -v
 ```
 
 ## Règles Git

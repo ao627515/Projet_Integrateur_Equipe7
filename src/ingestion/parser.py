@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from src.common.constants import EXPECTED_ARTICLE_COUNT
+
 HEADER_NOISE_RE = re.compile(
     r"^(?:"
     r"\d{1,3}|"
@@ -116,7 +118,7 @@ class CodeTravailParser:
             nonlocal cur_art
             if cur_art is not None:
                 txt = self.clean_article_text(cur_art["texte"])
-                if cur_art["numero"] == 441:
+                if cur_art["numero"] == EXPECTED_ARTICLE_COUNT:
                     txt = re.split(r"Ainsi\s*fait\s*et\s*d[ée]lib[ée]r[ée]", txt, flags=re.IGNORECASE)[0].strip()
                 cur_art["texte"] = txt
                 articles.append(cur_art)

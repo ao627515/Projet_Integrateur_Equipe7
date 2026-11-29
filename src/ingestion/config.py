@@ -5,18 +5,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from src.common.paths import (
+    DEFAULT_OVERRIDES_PATH,
+    DEFAULT_PDF_ADOBE_PATH,
+    DEFAULT_PDF_SCAN_PATH,
+    PROCESSED_DATA_DIR,
+    SCRATCH_DIR,
+)
+
 
 @dataclass(frozen=True)
 class ExtractionConfig:
     """Paramètres d'exécution de l'extraction PDF, OCR, parsing et comparaison."""
 
-    pdf_adobe: Path = Path("data/raw/decret_no2026-0613_code_du_travail_new.pdf")
-    pdf_scan: Path = Path(
-        "data/raw/LOI_2026_decret_2026_0613 pf_promulguant_loi_n°013-2026_alp_code_travail_Burkina_Faso_cp.pdf"
-    )
-    scratch_dir: Path = Path("scratch")
-    out_dir: Path = Path("data/processed")
-    overrides_path: Path = Path("data/overrides_articles.json")
+    pdf_adobe: Path = DEFAULT_PDF_ADOBE_PATH
+    pdf_scan: Path = DEFAULT_PDF_SCAN_PATH
+    scratch_dir: Path = SCRATCH_DIR
+    out_dir: Path = PROCESSED_DATA_DIR
+    overrides_path: Path = DEFAULT_OVERRIDES_PATH
 
     run_adobe_ocr: bool = False
     run_scan_ocr: bool = False
