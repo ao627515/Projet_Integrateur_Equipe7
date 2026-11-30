@@ -29,10 +29,11 @@ Projet_Integrateur_Equipe7/
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (test_corpus_quality.py et test_retrieval.py : 14 tests hors ligne)
+└── tests/                    # Tests automatisés (test_corpus_quality.py et test_retrieval.py : 15 tests hors ligne)
 ```
 
 ## Documentation clé
+- [docs/contrat_technique_modelisation.md](docs/contrat_technique_modelisation.md) : contrat d'interface `BaseRetriever`, schémas Pydantic, validation croisée, journal CSV, règles Git et environnement `uv`.
 - [docs/protocole_evaluation.md](docs/protocole_evaluation.md) : métriques (`Succès@5`, `Rappel@5`, matrice 6 cas), découpage `Validation` / `Test`, bootstrap apparié 95 %, seuils de refus/doute et grille de fidélité LLM.
 - [docs/consignes_etiquetage.md](docs/consignes_etiquetage.md) : règles d'étiquetage multi-articles, frontière `dans_le_champ` / `hors_champ` / `doute`, renvois externes, traçabilité `origine` et schéma JSON à 26 champs.
 - [docs/architecture_pipeline.md](docs/architecture_pipeline.md) : choix de `RapidOCR`, alternatives/contreparties et guide d'extension modulaire (remplacement d'OCR ou d'étape sans casser le reste).
@@ -115,7 +116,7 @@ uv run python scripts/qa_and_split_dataset.py \
 
 ### 3. Comparaison des moteurs de recherche sur `validation.json` (`scripts/run_retrieval_experiments.py`)
 
-Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses, les fusions hybrides réglées hors-pli, le reclassement Cross-Encoder et l'ablation du refus sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` :
+Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses et les fusions hybrides réglées hors-pli sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` *(le reclassement Cross-Encoder `Modele 8` et l'ablation du refus `A..D` sont exécutés dans `notebooks/02_modelisation.ipynb`)* :
 
 ```bash
 # Suite complète (embeddings GPU/CPU auto-détecté) + génération des figures :
