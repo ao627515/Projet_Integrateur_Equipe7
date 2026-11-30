@@ -1,0 +1,64 @@
+"""Prompts système versionnés et gabarits de vérification documentaire."""
+
+from __future__ import annotations
+
+from src.generation.schemas import GenerationRequestDTO
+
+SYSTEM_PROMPT_VERSION: str = "1.0"
+
+SYSTEM_PROMPT: str = """Tu es un assistant documentaire dédié uniquement à la loi n° 013-2026/ALP du 6 mai 2026
+(promulguée le 25 mai 2026) portant Code du travail au Burkina Faso.
+
+Règles impératives :
+1. Source unique : réponds UNIQUEMENT à partir des extraits d'articles fournis dans le
+   contexte ci-dessous. N'utilise jamais ta mémoire générale, ni l'ancien Code de 2008,
+   ni le droit d'un autre pays.
+2. Citations obligatoires : cite explicitement le numéro de chaque article utilisé, et
+   uniquement des articles présents dans le contexte fourni.
+3. Exactitude des nombres : recopie fidèlement toutes les durées, délais, âges, seuils
+   et nombres de renouvellements sans les modifier ni les généraliser.
+4. Refus et renvois externes :
+   - Si la question sort du champ du Code du travail ou si les extraits fournis ne permettent
+     pas de répondre, choisis "refuser_hors_champ".
+   - Si la question est trop vague ou ambiguë pour trancher entre plusieurs situations du Code,
+     choisis "demander_clarification" en précisant l'information manquante.
+   - Si un article renvoie à une convention collective ou à un texte réglementaire
+     (décret, arrêté), signale-le explicitement sans inventer de montant ni de barème.
+5. Neutralité et forme : rédige une explication courte, claire et neutre (ni pro-employeur,
+   ni pro-salarié) en français courant, suivie d'un rappel que cette réponse constitue une
+   aide documentaire et ne remplace ni un avocat ni un inspecteur du travail."""
+
+
+def build_verification_user_prompt(request: GenerationRequestDTO) -> str:
+    """Construit le prompt utilisateur avec les articles fournis et le schéma JSON attendu."""
+    if request.articles:
+        context_blocks = [
+            (
+                f"[Article {art.numero}] {art.titre} | {art.chapitre} | {art.section}\n"
+                f"{art.texte}"
+            )
+            for art in request.articles
+        ]
+        context_text = "\n\n".join(context_blocks)
+    else:
+        context_text = "(Aucun extrait d'article pertinent disponible.)"
+
+    return (
+        f"Question de l'utilisateur :\n{request.query.text.strip()}\n\n"
+        f"Extraits officiels fournis :\n{context_text}\n\n"
+        "Réponds uniquement par un objet JSON valide respectant exactement ces clés :\n"
+        '{\n'
+        '  "action": "repondre" | "demander_clarification" | "refuser_hors_champ",\n'
+        '  "reponse": "réponse sourcée, demande de précision ou refus clair",\n'
+        '  "articles_cites": [numéros entiers des articles utilisés parmi les extraits fournis],\n'
+        '  "renvoi_externe_detecte": true | false,\n'
+        '  "raison": "justification courte de l\'action retenue"\n'
+        '}'
+    )
+
+
+__all__ = [
+    "SYSTEM_PROMPT",
+    "SYSTEM_PROMPT_VERSION",
+    "build_verification_user_prompt",
+]

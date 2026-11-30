@@ -39,6 +39,8 @@ models/*.npy
 
 # Système, IDE & fichiers temporaires
 scratch/
+logs/
+reports/llm_audit.jsonl
 *.tmp
 *.lock
 .DS_Store

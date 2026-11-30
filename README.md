@@ -29,7 +29,7 @@ Projet_Integrateur_Equipe7/
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (test_corpus_quality.py et test_retrieval.py : 15 tests hors ligne)
+└── tests/                    # Tests automatisés (test_corpus_quality.py, test_retrieval.py, test_generation.py : 21 tests hors ligne)
 ```
 
 ## Documentation clé
@@ -41,6 +41,7 @@ Projet_Integrateur_Equipe7/
 - [notebooks/01_exploration.ipynb](notebooks/01_exploration.ipynb) et [reports/rapport_exploration.md](reports/rapport_exploration.md) : exploration exécutable des 441 articles et 270 questions, audit avant/après nettoyage et conséquences pour la recherche documentaire.
 - [notebooks/02_modelisation.ipynb](notebooks/02_modelisation.ipynb) et [reports/journal_experiences.csv](reports/journal_experiences.csv) : comparaison complète sur `validation.json` (TF-IDF, BM25, 3 modèles d'embeddings, hybrides, Cross-Encoder, réglage hors-pli et ablation du refus).
 - [docs/modeles_recherche.md](docs/modeles_recherche.md) : fiche détaillée de tous les modèles évalués (fonctionnement, pertinence sur le corpus et résultats comparés).
+- [docs/guide_llm.md](docs/guide_llm.md) : configuration `.env` multi-clés et multi-modèles (`LiteLLM`), contrat `LLMBackend`, DTO et ajout/retrait de fournisseurs.
 
 ## Sources et licences des données
 
@@ -61,7 +62,7 @@ uv sync
 # Optionnel (PC équipé d'un GPU NVIDIA CUDA) :
 uv sync --group gpu --config-file uv.gpu.toml
 
-cp .env.example .env   # puis renseigner LLM_API_KEY en local
+cp .env.example .env   # puis renseigner vos clés fournisseur et LLM_MODELS (voir docs/guide_llm.md)
 ```
 
 **Note matériel et premier téléchargement :**
@@ -132,8 +133,14 @@ uv run python scripts/run_retrieval_experiments.py --device cpu
 ### 4. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (100 % hors ligne, aucun modèle lourd téléchargé) :
+# Exécution complète (21 tests hors ligne, 1 test LLM réel ignoré par défaut) :
 uv run python -m unittest discover -s tests -v
+```
+
+Pour exécuter le test d'intégration LLM réel avec les clés de `.env` (PowerShell) :
+
+```powershell
+$env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py -v
 ```
 
 ## Règles Git

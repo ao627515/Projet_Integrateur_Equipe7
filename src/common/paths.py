@@ -12,6 +12,7 @@ REPORTS_DIR: Path = PROJECT_ROOT / "reports"
 FIGURES_DIR: Path = REPORTS_DIR / "figures"
 DOCS_DIR: Path = PROJECT_ROOT / "docs"
 SCRATCH_DIR: Path = PROJECT_ROOT / "scratch"
+LOGS_DIR: Path = PROJECT_ROOT / "logs"
 EMBEDDING_CACHE_DIR: Path = PROJECT_ROOT / ".cache" / "fastembed"
 
 DEFAULT_PDF_ADOBE_PATH: Path = RAW_DATA_DIR / "decret_no2026-0613_code_du_travail_new.pdf"
@@ -27,6 +28,8 @@ DEFAULT_QUESTIONS_PATH: Path = PROCESSED_DATA_DIR / "jeu_evaluation_270.json"
 DEFAULT_VALIDATION_PATH: Path = PROCESSED_DATA_DIR / "validation.json"
 DEFAULT_TEST_PATH: Path = PROCESSED_DATA_DIR / "test.json"
 DEFAULT_JOURNAL_PATH: Path = REPORTS_DIR / "journal_experiences.csv"
+DEFAULT_LLM_AUDIT_PATH: Path = REPORTS_DIR / "llm_audit.jsonl"
+DEFAULT_LLM_LOG_PATH: Path = LOGS_DIR / "llm.log"
 DEFAULT_QA_REPORT_PATH: Path = SCRATCH_DIR / "rapport_qa.md"
 
 

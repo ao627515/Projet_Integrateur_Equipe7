@@ -1,6 +1,6 @@
 # Contrat technique de modélisation et de recherche documentaire
 
-Ce document fixe les règles techniques partagées pour que le notebook `notebooks/02_modelisation.ipynb` et le code source dans `src/retrieval/` restent cohérents entre eux. Nous validons ensemble toute évolution de ce contrat avant de l'appliquer dans le dépôt.
+Ce document fixe les règles techniques partagées pour que le notebook `notebooks/02_modelisation.ipynb` et le code source dans `src/retrieval/` et `src/generation/` restent cohérents entre eux. Nous validons ensemble toute évolution de ce contrat avant de l'appliquer dans le dépôt.
 
 L'assistant porte sur la *loi n° 013-2026/ALP du 6 mai 2026 portant Code du travail au Burkina Faso* (**441 articles**, promulguée par décret n° 2026-0613/PF du **25 mai 2026**, publiée au Journal Officiel Spécial N°23 du **29 mai 2026**). La chaîne de modélisation est centralisée dans `src/retrieval/` avec une validation croisée stratifiée par groupes (`StratifiedGroupKFold`) et un suivi détaillé des essais.
 
@@ -29,7 +29,7 @@ systeme.search(question, top_k=5)           # renvoie un SearchResult ; .top_num
 systeme.score_all(question)                 # renvoie les scores de tous les articles (utilisé pour le refus)
 ```
 
-| Fichier | Rôle dans le module `src/retrieval/` |
+| Fichier | Rôle dans les modules `src/retrieval/` et `src/generation/` |
 | :--- | :--- |
 | `src/retrieval/representations.py` | Préparation du texte sans fuite d'information (métadonnées structurelles, retrait des mots vides, racinisation et conversion des nombres en lettres) |
 | `src/retrieval/bm25.py`, `tfidf.py` | Moteurs lexicaux classiques fondés sur la fréquence et la rareté des mots |
@@ -39,6 +39,9 @@ systeme.score_all(question)                 # renvoie les scores de tous les art
 | `src/retrieval/evaluation.py`, `tuning.py`, `refusal.py`, `refusal_benchmark.py` | Calcul des métriques, validation croisée, réglage hors-pli des hyperparamètres, seuils de refus (dont `effective_false_refusal_cap` à marge binomiale adaptative) et comparaison des stratégies de filtrage hors champ en 3 zones (`decide_prob_action`, matrice `3 × 3` et seuils médians dans `RefusalBenchmarkRow`) |
 | `src/retrieval/plotting.py` | Génération des figures de comparaison, de sensibilité, d'ablation ROC et des 3 zones (`plot_refusal_3zones`) |
 | `src/retrieval/journal.py` | Écriture atomique du journal des expériences |
+| `src/generation/schemas.py`, `config.py` | DTO Pydantic immuables (`LLMConfigDTO`, `GenerationRequestDTO`, `LLMCompletionDTO`, `GroundedVerificationDTO`, `CascadeDecisionDTO`) et chargement `.env` multi-clés / multi-modèles (`load_llm_config`) |
+| `src/generation/base.py`, `litellm_backend.py` | Contrat abstrait `LLMBackend(Protocol)` et client `LiteLLMBackend` avec stratégies `single`, `fallback` et `round_robin` |
+| `src/generation/prompts.py`, `verifier.py`, `cascade.py`, `audit.py` | Prompt système versionné (`SYSTEM_PROMPT_VERSION`), vérificateur contextuel avec contrôle strict des citations (`LLMRefusalVerifier`), cascade 2 étages avec mode dégradé (`CascadeAssistant`) et journalisation JSONL (`JsonlLLMAuditLogger` dans `reports/llm_audit.jsonl`) |
 
 ## 4. Évaluation et validation croisée
 
