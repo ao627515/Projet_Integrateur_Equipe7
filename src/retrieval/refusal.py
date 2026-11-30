@@ -28,6 +28,15 @@ def _statut_champ(item: Any) -> str:
     return str(getattr(item, "statut_champ"))
 
 
+def effective_false_refusal_cap(max_false_refusal_rate: float, n_in_scope: int) -> float:
+    """Ajuste le plafond d'entraînement d'un écart-type binomial sqrt(α(1-α)/n)."""
+    alpha = float(np.clip(max_false_refusal_rate, 0.0, 1.0))
+    if n_in_scope <= 0:
+        return alpha
+    margin = float(np.sqrt(alpha * (1.0 - alpha) / n_in_scope))
+    return max(0.0, alpha - margin)
+
+
 def decide_action(s1: float, delta_12: float, thresholds: RefusalThresholds) -> str:
     """Applique la règle à 3 zones : refus hors champ, doute ou réponse directe."""
     if s1 < thresholds.tau_score:
@@ -87,7 +96,10 @@ def calibrate_thresholds(
         | {float(np.quantile(in_s1, q)) for q in (0.02, 0.05, 0.08, 0.10, 0.12)}
     )
     tau_haut_grid = sorted({float(np.quantile(in_s1, q)) for q in (0.30, 0.50, 0.70, 0.85)})
-    tau_marge_grid = sorted({float(np.quantile(all_d12, q)) for q in (0.10, 0.25, 0.40, 0.60)})
+    tau_marge_grid = sorted(
+        {0.0} | {float(np.quantile(all_d12, q)) for q in (0.10, 0.25, 0.40, 0.60)}
+    )
+    effective_max_fr = effective_false_refusal_cap(max_false_refusal_rate, len(in_s1))
 
     best_feasible: tuple[float, float, RefusalThresholds] | None = None
     best_fallback: tuple[float, float, RefusalThresholds] | None = None
@@ -103,7 +115,7 @@ def calibrate_thresholds(
                 hc = metrics["refus_hors_champ_pct"] / 100.0
                 pr_doute = metrics["prudence_doute_pct"] / 100.0
                 utility = hc + 0.25 * pr_doute - 1.5 * fr
-                if fr <= max_false_refusal_rate:
+                if fr <= effective_max_fr:
                     key = (hc + 0.25 * pr_doute, -fr)
                     if best_feasible is None or key > (best_feasible[0], best_feasible[1]):
                         best_feasible = (key[0], key[1], cand)

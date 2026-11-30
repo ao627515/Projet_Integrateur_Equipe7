@@ -348,11 +348,116 @@ def plot_refusal_benchmark(
     return _save_figure(fig, figures_dir / "fig_modelisation_refus_ablation.png")
 
 
+def plot_refusal_3zones(
+    row: RefusalBenchmarkRow,
+    figures_dir: Path = FIGURES_DIR,
+) -> Path:
+    """Produit la figure à 2 panneaux des 3 zones : matrice 3×3 et distributions avec seuils."""
+    sns.set_theme(style="whitegrid", context="notebook")
+    fig, (ax_cm, ax_dist) = plt.subplots(1, 2, figsize=(12.6, 4.8))
+
+    if row.confusion_3x3:
+        cm = np.asarray(row.confusion_3x3, dtype=int)
+        row_sums = np.maximum(cm.sum(axis=1, keepdims=True), 1)
+        pcts = 100.0 * cm / row_sums
+        sns.heatmap(
+            pcts,
+            annot=False,
+            cmap="Blues",
+            vmin=0.0,
+            vmax=100.0,
+            cbar=False,
+            ax=ax_cm,
+            xticklabels=["Répondre", "Clarification", "Refus HC"],
+            yticklabels=["Dans le champ", "Doute", "Hors champ"],
+        )
+        for r_idx in range(cm.shape[0]):
+            for c_idx in range(cm.shape[1]):
+                val = int(cm[r_idx, c_idx])
+                pct = float(pcts[r_idx, c_idx])
+                txt_color = "white" if pct >= 50.0 else "#1a202c"
+                ax_cm.text(
+                    c_idx + 0.5,
+                    r_idx + 0.5,
+                    f"{val}\n({pct:.1f}%)",
+                    ha="center",
+                    va="center",
+                    fontsize=9.5,
+                    fontweight="bold",
+                    color=txt_color,
+                )
+        ax_cm.set_xlabel("Action décidée")
+        ax_cm.set_ylabel("Statut réel")
+        ax_cm.set_title(f"Matrice 3×3 : {row.method}")
+    else:
+        ax_cm.text(0.5, 0.5, "Matrice 3×3 indisponible", ha="center", va="center")
+        ax_cm.set_axis_off()
+
+    score_map = dict(row.oof_scores_by_statut)
+    all_vals = [v for vals in score_map.values() for v in vals]
+    if all_vals:
+        lo, hi = float(min(all_vals)), float(max(all_vals))
+        if row.tau_doute_med is not None and 0.0 <= lo and hi <= 1.0:
+            bins = np.linspace(0.0, 1.0, 21)
+        elif abs(hi - lo) < 1e-9:
+            bins = np.linspace(lo - 0.5, hi + 0.5, 11)
+        else:
+            bins = np.linspace(lo, hi, 21)
+
+        series_cfg = (
+            ("dans_le_champ", "#2f855a", "Dans le champ"),
+            ("doute", "#d69e2e", "Doute"),
+            ("hors_champ", "#3182ce", "Hors champ"),
+        )
+        for st_key, color, label in series_cfg:
+            vals = score_map.get(st_key, ())
+            if not vals:
+                continue
+            ax_dist.hist(
+                vals,
+                bins=bins,
+                density=True,
+                alpha=0.35,
+                color=color,
+                edgecolor=color,
+                linewidth=1.2,
+                label=f"{label} (n={len(vals)})",
+            )
+        if row.tau_doute_med is not None:
+            ax_dist.axvline(
+                row.tau_doute_med,
+                color="#d69e2e",
+                linestyle="--",
+                linewidth=1.8,
+                label=f"τ_doute méd. = {row.tau_doute_med:.3f}",
+            )
+        if row.tau_refus_med is not None:
+            ax_dist.axvline(
+                row.tau_refus_med,
+                color="#e53e3e",
+                linestyle=":",
+                linewidth=2.0,
+                label=f"τ_refus méd. = {row.tau_refus_med:.3f}",
+            )
+        ax_dist.set_xlabel(
+            "Probabilité OOF P(hors_champ)" if row.tau_doute_med is not None else "Score OOF (-s1)"
+        )
+        ax_dist.set_ylabel("Densité")
+        ax_dist.set_title("Séparation des 3 statuts et seuils médians")
+        ax_dist.legend(loc="upper center", fontsize=8, frameon=True)
+    else:
+        ax_dist.text(0.5, 0.5, "Scores OOF indisponibles", ha="center", va="center")
+        ax_dist.set_axis_off()
+
+    return _save_figure(fig, figures_dir / "fig_modelisation_refus_3zones.png")
+
+
 __all__ = [
     "generate_validation_figures",
     "plot_aveugle_vs_equipe",
     "plot_matrix_and_refusal",
     "plot_model_comparison",
+    "plot_refusal_3zones",
     "plot_refusal_benchmark",
     "plot_tuning_surfaces",
 ]

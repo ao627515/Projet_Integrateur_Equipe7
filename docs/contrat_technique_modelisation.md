@@ -36,7 +36,8 @@ systeme.score_all(question)                 # renvoie les scores de tous les art
 | `src/retrieval/semantic.py`, `embeddings.py` | Moteur sémantique utilisant des vecteurs numériques denses (`embeddings`) exécutés en format `ONNX` (moteur d'inférence portable CPU/GPU) via `fastembed` |
 | `src/retrieval/hybrid.py`, `fusion.py` | Fusion de classements par rangs réciproques (`RRF`) ou par somme pondérée normalisée |
 | `src/retrieval/reranker.py` | Reclassement par `Cross-Encoder` (modèle qui lit ensemble la question et chaque article candidat pour affiner l'ordre final) |
-| `src/retrieval/evaluation.py`, `tuning.py`, `refusal.py`, `refusal_benchmark.py` | Calcul des métriques, validation croisée, réglage hors-pli des hyperparamètres, seuils de refus et comparaison des stratégies de filtrage hors champ |
+| `src/retrieval/evaluation.py`, `tuning.py`, `refusal.py`, `refusal_benchmark.py` | Calcul des métriques, validation croisée, réglage hors-pli des hyperparamètres, seuils de refus (dont `effective_false_refusal_cap` à marge binomiale adaptative) et comparaison des stratégies de filtrage hors champ en 3 zones (`decide_prob_action`, matrice `3 × 3` et seuils médians dans `RefusalBenchmarkRow`) |
+| `src/retrieval/plotting.py` | Génération des figures de comparaison, de sensibilité, d'ablation ROC et des 3 zones (`plot_refusal_3zones`) |
 | `src/retrieval/journal.py` | Écriture atomique du journal des expériences |
 
 ## 4. Évaluation et validation croisée

@@ -95,7 +95,7 @@ Comparer trois modèles de tailles et d'architectures différentes évite un cho
 2. **`WeightedMinMaxFusion` :** normalise chaque vecteur de scores par question sur `[0, 1]` via min-max puis combine linéairement selon `w_bm25` et `1 - w_bm25`. Contrairement à RRF, elle conserve l'amplitude des écarts de certitude.
 
 ### Gestion du signal de refus (`confidence_retriever_idx`)
-Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par rangs ne reflète plus la proximité absolue avec le corpus. Chaque hybride s'appuie donc sur `confidence_retriever_idx=1` pour calculer `(s1, delta_12)` à partir du cosinus du moteur vectoriel/sémantique associé, tout en classant les articles par le score fusionné.
+Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par rangs ne reflète plus la proximité absolue avec le corpus. Chaque hybride utilise donc `confidence_retriever_idx=1` pour calculer `(s1, delta_12)` à partir du cosinus du moteur vectoriel/sémantique associé, tout en classant les articles par le score fusionné.
 
 ### Variantes hybrides évaluées et apport mesuré
 
@@ -113,41 +113,56 @@ Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par ra
 
 | Système | `Succès@5 aveugle` | `Rappel@5 aveugle` | `Rappel@5 equipe` | Refus hors champ OOF | Faux refus OOF |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `Ref 1 : TF-IDF brut` | `20,2 % (± 6,1)` | `20,5 % (± 5,9)` | `14,8 %` | `11,4 %` | `9,3 %` |
-| `Ref 2 : BM25 brut (baseline)` | `13,3 % (± 3,6)` | `13,5 % (± 2,7)` | `14,8 %` | `14,3 %` | `9,3 %` |
-| `Modele 1 : BM25 enrichi` | `29,8 % (± 9,1)` | `30,1 % (± 5,9)` | `27,1 %` | `22,9 %` | `9,3 %` |
-| `Modele 2 : TF-IDF n-grammes` | `31,6 % (± 9,8)` | `29,6 % (± 7,9)` | `20,0 %` | `14,3 %` | `10,7 %` |
-| `Modele 3 : TF-IDF caracteres` | `31,6 % (± 6,5)` | `28,8 % (± 5,9)` | `22,9 %` | `22,9 %` | `10,0 %` |
-| `Modele 4 : Hyb. (BM25 + ngram)` | `30,7 % (± 10,8)` | `31,4 % (± 7,1)` | `23,3 %` | `14,3 %` | `10,7 %` |
-| `Modele 5 : Hyb. (BM25 + char)` | `34,6 % (± 10,7)` | `34,2 % (± 7,5)` | `22,9 %` | `22,9 %` | `10,0 %` |
-| `Reglage OOF : Hyb. lexical` | `35,5 % (± 10,3)` | `35,0 % (± 8,0)` | `22,9 %` | `22,9 %` | `10,0 %` |
-| `Modele 6a : MiniLM-L12-v2` | `23,8 % (± 6,7)` | `22,5 % (± 7,2)` | `25,2 %` | `45,7 %` | `8,6 %` |
-| `Modele 6b : mpnet-base-v2` | `40,0 % (± 8,9)` | `39,8 % (± 6,6)` | `41,0 %` | `37,1 %` | `9,3 %` |
-| `Modele 6c : multilingual-e5-large` | `63,8 % (± 5,9)` | `60,9 % (± 6,3)` | `48,6 %` | `31,4 %` | `10,0 %` |
-| `Modele 7 : Hyb. RRF (50/50)` | `54,2 % (± 7,7)` | `51,5 % (± 7,5)` | `37,6 %` | `31,4 %` | `10,0 %` |
-| **`Reglage OOF : Hyb. (BM25 0,1 + E5)`** | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** | **`51,0 %`** | `31,4 %` | `10,0 %` |
-| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `42,9 %` | `15,0 %` |
+| `Ref 1 : TF-IDF brut` | `20,2 % (± 6,1)` | `20,5 % (± 5,9)` | `14,8 %` | `5,7 %` | `4,3 %` |
+| `Ref 2 : BM25 brut (baseline)` | `13,3 % (± 3,6)` | `13,5 % (± 2,7)` | `14,8 %` | `11,4 %` | `5,7 %` |
+| `Modele 1 : BM25 enrichi` | `29,8 % (± 9,1)` | `30,1 % (± 5,9)` | `27,1 %` | `20,0 %` | `6,4 %` |
+| `Modele 2 : TF-IDF n-grammes` | `31,6 % (± 9,8)` | `29,6 % (± 7,9)` | `20,0 %` | `14,3 %` | `6,4 %` |
+| `Modele 3 : TF-IDF caracteres` | `31,6 % (± 6,5)` | `28,8 % (± 5,9)` | `22,9 %` | `14,3 %` | `9,3 %` |
+| `Modele 4 : Hyb. (BM25 + ngram)` | `30,7 % (± 10,8)` | `31,4 % (± 7,1)` | `23,3 %` | `14,3 %` | `6,4 %` |
+| `Modele 5 : Hyb. (BM25 + char)` | `34,6 % (± 10,7)` | `34,2 % (± 7,5)` | `22,9 %` | `14,3 %` | `9,3 %` |
+| `Reglage OOF : Hyb. lexical` | `35,5 % (± 10,3)` | `35,0 % (± 8,0)` | `22,9 %` | `14,3 %` | `9,3 %` |
+| `Modele 6a : MiniLM-L12-v2` | `23,8 % (± 6,7)` | `22,5 % (± 7,2)` | `25,2 %` | `42,9 %` | `8,6 %` |
+| `Modele 6b : mpnet-base-v2` | `40,0 % (± 8,9)` | `39,8 % (± 6,6)` | `41,0 %` | `34,3 %` | `5,7 %` |
+| `Modele 6c : multilingual-e5-large` | `63,8 % (± 5,9)` | `60,9 % (± 6,3)` | `48,6 %` | `31,4 %` | `5,7 %` |
+| `Modele 7 : Hyb. RRF (50/50)` | `54,2 % (± 7,7)` | `51,5 % (± 7,5)` | `37,6 %` | `31,4 %` | `5,7 %` |
+| **`Reglage OOF : Hyb. (BM25 0,1 + E5)`** | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** | **`51,0 %`** | `31,4 %` | `5,7 %` |
+| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `37,1 %` | `7,1 %` |
 
 ---
 
 ## 7. Reclassement Cross-Encoder et ablation scientifique du hors champ (`A` vs `B` vs `C` vs `D`)
 
-**Implémentation :** `RerankRetriever` / `FastEmbedRerankerBackend` (`src/retrieval/reranker.py`) et `run_refusal_ablation_oof` (`src/retrieval/refusal_benchmark.py`).
+**Implémentation :** `RerankRetriever` / `FastEmbedRerankerBackend` (`src/retrieval/reranker.py`), `effective_false_refusal_cap` (`src/retrieval/refusal.py`), `run_refusal_ablation_oof` (`src/retrieval/refusal_benchmark.py`) et `plot_refusal_3zones` (`src/retrieval/plotting.py`).
 
 ### Fonctionnement et choix du Cross-Encoder (`jinaai/jina-reranker-v2-base-multilingual`)
 Contrairement au bi-encodeur qui encode la question et chaque article séparément, un **Cross-Encoder** lit conjointement la paire `(question, article)` par attention croisée puis produit un logit converti par fonction sigmoïde dans `]0, 1[`. Il intervient en second étage sur les `15` meilleurs articles présélectionnés par `Hybride (BM25 0,1 + E5-large)` :
-- **Choix technique démontré :** une variante quantifiée (`BAAI/bge-reranker-v2-m3-int8`) provoque `342` transferts `Memcpy` CPU/GPU sous ONNX CUDA (`~1,68 s/requête` GPU et `~1,47 s/requête` CPU). Le modèle natif FP32 **`jinaai/jina-reranker-v2-base-multilingual`** (1,11 Go) s'exécute sans transfert parasite sur GPU CUDA en **`150,6 ms/question`** (bien en dessous de la contrainte métier `< 10 s`).
+- **Choix technique démontré :** une variante quantifiée (`BAAI/bge-reranker-v2-m3-int8`) provoque `342` transferts `Memcpy` CPU/GPU sous ONNX CUDA (`~1,68 s/requête` GPU et `~1,47 s/requête` CPU). Le modèle natif FP32 **`jinaai/jina-reranker-v2-base-multilingual`** (1,11 Go) s'exécute sans transfert parasite sur GPU CUDA en **`150,1 ms/question`** (bien en dessous de la contrainte métier `< 10 s`).
 - **Gain sur le classement :** `Succès@5 aveugle` passe de `64,7 %` à **`75,1 % (± 7,3)`** (`+10,4` pts sur l'hybride, **`+61,8` pts** sur `BM25 brut`), `Rappel@5 aveugle` passe de `61,3 %` à **`70,2 % (± 7,7)`**, et les acceptations complètes montent de `70/140` (`50,0 %`) à **`79/140` (`56,4 %`)**.
 
-### Ablation hors-pli de la détection du hors champ (`faux refus ≤ 10 %` ciblé)
+### Justification méthodologique du filtrage amont sans spécialisation
+Pour garantir le respect strict du plafond `faux refus ≤ 10 %` sans sur-ajuster au contenu ni à la taille du jeu de validation :
+1. **Calibration interne hors-pli (`cross_val_predict`) :** dans `B` et `D`, les seuils `(tau_doute, tau_refus)` ne sont jamais ajustés sur les prédictions *in-sample* de la régression logistique, mais sur ses probabilités hors-pli internes (`StratifiedKFold`).
+2. **Marge de sécurité binomiale adaptative (`effective_false_refusal_cap`) :** en calibration d'entraînement, le plafond effectif vaut $\max\!\left(0{,} \; \alpha - \sqrt{\frac{\alpha(1-\alpha)}{n}}\right)$ selon le nombre $n$ de questions `dans_le_champ` disponibles dans le pli d'entraînement (sans constante fixe liée à la taille actuelle du jeu), et `0.0` est inclus dans `tau_marge_grid` afin d'éviter les faux refus liés à `Δ12` sur les questions multi-articles.
+3. **Signaux généraux non colinéaires et logits bruts :** passage de `17` à `6` variables orthogonales (`s1`, `z_s1` dense, `z_s1` BM25 et logits décompressés du Cross-Encoder `l1`, `l1 - l2`, moyenne top-5) avec régularisation L2 (`C=0,1`), sans aucune liste de mots-clés ni prototypes thématiques.
+4. **Séparation explicite en 3 zones (`decide_prob_action`) :** distinction entre `"repondre"`, `"demander_clarification"` et `"refuser_hors_champ"` avec suivi de la matrice `3 × 3` et visualisation dans `reports/figures/fig_modelisation_refus_3zones.png`.
 
-| Stratégie comparée (5 plis `StratifiedGroupKFold`) | Refus `hors_champ` OOF | Faux refus OOF | Prudence `doute` OOF | `AUC-ROC` hors-pli | Latence |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **`A`. Seuillage cosinus bi-encodeur (`s1`, `Δ12`)** *(réf.)* | `31,4 %` | `10,0 %` | `28,6 %` | `0,708` | `0,3 ms` |
-| **`B`. Filtre multi-signaux OOF sans Cross-Encoder** *(régression logistique sur distribution + z-score + BM25)* | **`40,0 %`** | `10,0 %` | **`35,7 %`** | `0,719` | `0,3 ms` |
-| **`C`. Cross-Encoder seul (`s1`, `Δ12`)** | `42,9 %` | `15,0 %` | `14,3 %` | **`0,780`** | `150,6 ms` |
-| **`D`. Cross-Encoder + Multi-signaux OOF`** | **`60,0 %`** | `12,1 %` | **`35,7 %`** | `0,760` | `150,6 ms` |
+### Ablation hors-pli de la détection du hors champ (`faux refus ≤ 10 %` respecté partout)
+
+| Stratégie comparée (5 plis `StratifiedGroupKFold`) | Refus `hors_champ` OOF | Faux refus OOF | Prudence `doute` OOF | Clarif. `doute` OOF | `AUC-ROC` hors-pli | Latence |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`A`. Seuillage cosinus bi-encodeur (`s1`, `Δ12`)** *(réf.)* | `31,4 %` | **`5,7 %`** | `21,4 %` | `0,0 %` | `0,708` | `0,3 ms` |
+| **`B`. Filtre multi-signaux OOF sans Cross-Encoder** | `34,3 %` | **`7,9 %`** | **`35,7 %`** | `0,0 %` | `0,735` | `0,3 ms` |
+| **`C`. Cross-Encoder seul (`s1`, `Δ12`)** | **`37,1 %`** | **`7,1 %`** | `7,1 %` | `0,0 %` | **`0,780`** | `150,1 ms` |
+| **`D`. Cross-Encoder + Multi-signaux OOF`** | **`37,1 %`** | **`6,4 %`** | `28,6 %` | `0,0 %` | **`0,780`** | `150,1 ms` |
+
+**Matrice 3 × 3 hors-pli pour `D` (`tau_doute = 0,675`, `tau_refus = 0,675`, `fig_modelisation_refus_3zones.png`) :**
+
+| Statut réel | `repondre` | `demander_clarification` | `refuser_hors_champ` |
+| :--- | :---: | :---: | :---: |
+| `dans_le_champ` (`140`) | `131` *(93,6 %)* | `0` *(0,0 %)* | `9` *(6,4 % faux refus)* |
+| `doute` (`14`) | `10` *(71,4 %)* | `0` *(0,0 %)* | `4` *(28,6 %)* |
+| `hors_champ` (`35`) | `22` *(62,9 %)* | `0` *(0,0 %)* | `13` *(37,1 %)* |
 
 **Ce que démontrent ces mesures face à `docs/protocole_evaluation.md` :**
 - En recherche (Partie 1 du protocole), l'objectif de gain (`≥ +10 pts` vs BM25) est très largement dépassé (`+61,8` / `+56,7` pts avec `Modele 8`), avec réduction nette des échecs francs (`35/140` soit `25,0 %`).
-- En détection du refus (Partie 2 du protocole), l'ablation montre que le filtrage multi-signaux + Cross-Encoder double presque le rejet (`31,4 %` → `60,0 %`, `AUC-ROC` jusqu'à `0,780`), mais aucun filtre numérique amont n'atteint seul **`≥ 80 %` pour `≤ 10 %` de faux refus**. La protection complète repose donc sur le **double filet** : filtrage amont calibré suivi de la règle 4 du prompt système du modèle de langage (refus explicite si les 5 extraits ne répondent pas directement à la question).
+- En détection du refus (Partie 2 du protocole), les corrections statistiques garantissent un taux de faux refus nettement sous `10 %` sur toutes les méthodes (`5,7 %` à `7,9 %`) tout en améliorant la capacité de séparation (`AUC-ROC` de `0,719` → `0,735` sur `B` et de `0,760` → `0,780` sur `D`). En contrepartie, avec un filtre numérique pur plafonnant à `0,780` d'`AUC-ROC`, le rejet amont se stabilise à **`37,1 %`** et les questions `doute` ne forment pas une bande intermédiaire séparée sur `P(hors_champ)`. La protection complète (`≥ 80 %` hors champ et clarification pertinente) repose donc sur le **double filet** : ce 1er filtre amont conservateur (`6,4 %` de faux refus) suivi de la règle 4 du prompt système du modèle de langage.

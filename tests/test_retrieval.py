@@ -43,11 +43,16 @@ from src.retrieval.journal import resolve_author
 from src.retrieval.pipeline import RetrievalExperimentPipeline
 from src.retrieval.plotting import (
     generate_validation_figures,
+    plot_refusal_3zones,
     plot_refusal_benchmark,
     plot_tuning_surfaces,
 )
-from src.retrieval.refusal import RefusalThresholds, decide_action
-from src.retrieval.refusal_benchmark import run_refusal_ablation_oof
+from src.retrieval.refusal import RefusalThresholds, decide_action, effective_false_refusal_cap
+from src.retrieval.refusal_benchmark import (
+    _build_question_features,
+    decide_prob_action,
+    run_refusal_ablation_oof,
+)
 from src.retrieval.reranker import RerankRetriever
 from src.retrieval.representations import (
     FORBIDDEN_QA_FIELDS,
@@ -377,6 +382,20 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(decide_action(0.20, 0.08, thr), "repondre")
         self.assertEqual(decide_action(0.35, 0.01, thr), "repondre")
 
+        cap_small = effective_false_refusal_cap(0.10, 40)
+        cap_med = effective_false_refusal_cap(0.10, 112)
+        cap_large = effective_false_refusal_cap(0.10, 1000)
+        self.assertGreater(cap_small, 0.0)
+        self.assertLess(cap_small, cap_med)
+        self.assertLess(cap_med, cap_large)
+        self.assertLess(cap_large, 0.10)
+        self.assertAlmostEqual(effective_false_refusal_cap(0.10, 0), 0.10)
+
+        self.assertEqual(decide_prob_action(0.20, 0.40, 0.70), "repondre")
+        self.assertEqual(decide_prob_action(0.55, 0.40, 0.70), "demander_clarification")
+        self.assertEqual(decide_prob_action(0.75, 0.40, 0.70), "refuser_hors_champ")
+        self.assertEqual(decide_prob_action(0.50, 0.50, 0.50), "refuser_hors_champ")
+
     def test_semantic_provider_resolution_and_caching(self) -> None:
         self.assertEqual(
             resolve_onnx_providers("auto", available_providers=["CUDAExecutionProvider", "CPUExecutionProvider"]),
@@ -477,10 +496,38 @@ class RetrievalTests(unittest.TestCase):
         for r in rows:
             self.assertGreaterEqual(r.auc_roc_oof, 0.0)
             self.assertLessEqual(r.auc_roc_oof, 1.0)
+            self.assertGreaterEqual(r.clarif_doute_oof_pct, 0.0)
+            self.assertLessEqual(r.clarif_doute_oof_pct, r.prudence_doute_oof_pct)
+            self.assertEqual(len(r.confusion_3x3), 3)
+            self.assertTrue(all(len(row_vals) == 3 for row_vals in r.confusion_3x3))
+            self.assertEqual(sum(sum(row_vals) for row_vals in r.confusion_3x3), len(subset_items))
+        for r_clf in (rows[1], rows[3]):
+            self.assertIsNotNone(r_clf.tau_doute_med)
+            self.assertIsNotNone(r_clf.tau_refus_med)
+            assert r_clf.tau_doute_med is not None and r_clf.tau_refus_med is not None
+            self.assertGreaterEqual(r_clf.tau_doute_med, 0.0)
+            self.assertLessEqual(r_clf.tau_doute_med, r_clf.tau_refus_med)
+            self.assertLessEqual(r_clf.tau_refus_med, 1.0)
+
+        x_base, x_ce, statuts, _ = _build_question_features(
+            subset_items[:6],
+            dense_ref=sem,
+            bm25_ref=bm25,
+            rerank_retriever=reranker,
+        )
+        self.assertEqual(x_base.shape, (6, 6))
+        self.assertEqual(x_ce.shape, (6, 6))
+        self.assertEqual(len(statuts), 6)
+        self.assertTrue(np.all(np.isfinite(x_base)))
+        self.assertTrue(np.all(np.isfinite(x_ce)))
+
         with tempfile.TemporaryDirectory() as tmpdir:
             fig_path = plot_refusal_benchmark(rows, figures_dir=Path(tmpdir))
             self.assertTrue(fig_path.exists())
             self.assertGreater(fig_path.stat().st_size, 0)
+            fig_3z = plot_refusal_3zones(rows[3], figures_dir=Path(tmpdir))
+            self.assertTrue(fig_3z.exists())
+            self.assertGreater(fig_3z.stat().st_size, 0)
 
     def test_prepare_gpu_runtime_and_auto_provider_resolution(self) -> None:
         # Ne doit jamais lever d'exception, même sans DLL/lib CUDA présentes
