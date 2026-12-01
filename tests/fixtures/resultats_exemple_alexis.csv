@@ -1,0 +1,17 @@
+id_question,famille_id,origine,registre,strate,type_question,persona,nb_articles_attendus,hors_champ,doute,systeme,top15_etage1,top5_etage2,succes5,rappel5,cas_6,score_refus,decision_refus,temps_ms
+EX01,FAM_A,aveugle,courant,dans_le_champ__sans_renvoi,definition,salarie,1,0,0,BM25,12|45|3|7|9|101|102|103|104|105|106|107|108|109|110,12|45|3|7|9,1,1.0,S1_Accepte_Complet,0.20,repondre,8.1
+EX02,FAM_A,aveugle,populaire,dans_le_champ__sans_renvoi,definition,salarie,2,0,0,BM25,50|51|52|53|54|55|56|57|58|59|60|61|62|63|64,50|51|52|53|54,0,0.0,S0_Refus_EchecFranc,0.35,repondre,7.9
+EX03,,equipe,soutenu,dans_le_champ__renvoi,procedure,employeur,1,0,0,BM25,200|201|202|203|204|205|206|207|208|209|210|211|212|213|214,200|201|202|203|204,1,1.0,S1_Accepte_Complet,0.25,repondre,8.4
+EX04,,aveugle,courant,dans_le_champ__sans_renvoi,delai,salarie,3,0,0,BM25,30|70|71|72|73|74|75|76|77|78|79|80|81|82|83,70|30|71|72|73,0,0.3333,S0_Refus_EchecFranc,0.30,repondre,8.0
+EX05,,aveugle,courant,dans_le_champ__sans_renvoi,montant,gerant_pme,1,0,0,BM25,90|91|92|93|94|95|96|97|98|99|100|111|112|113|114,90|91|92|93|94,1,1.0,S1_Accepte_Complet,0.15,repondre,7.7
+EX06,,aveugle,populaire,hors_champ,autre,salarie,0,1,0,BM25,1|2|3|4|5|6|7|8|9|10|11|12|13|14|15,1|2|3|4|5,,,,0.80,refuser_hors_champ,7.5
+EX07,,equipe,courant,hors_champ,autre,employeur,0,1,0,BM25,16|17|18|19|20|21|22|23|24|25|26|27|28|29|30,16|17|18|19|20,,,,0.70,refuser_hors_champ,7.6
+EX08,,aveugle,populaire,doute,autre,salarie,0,0,1,BM25,31|32|33|34|35|36|37|38|39|40|41|42|43|44|45,31|32|33|34|35,,,,0.45,repondre,7.8
+EX01,FAM_A,aveugle,courant,dans_le_champ__sans_renvoi,definition,salarie,1,0,0,Hybride,12|3|45|7|9|101|102|103|104|105|106|107|108|109|110,12|3|45|7|9,1,1.0,S1_Accepte_Complet,0.10,repondre,41.2
+EX02,FAM_A,aveugle,populaire,dans_le_champ__sans_renvoi,definition,salarie,2,0,0,Hybride,48|49|50|51|52|53|54|55|56|57|58|59|60|61|62,48|49|50|51|52,1,1.0,S1_Accepte_Complet,0.20,repondre,40.8
+EX03,,equipe,soutenu,dans_le_champ__renvoi,procedure,employeur,1,0,0,Hybride,200|201|202|203|204|205|206|207|208|209|210|211|212|213|214,200|201|202|203|204,1,1.0,S1_Accepte_Complet,0.15,repondre,42.0
+EX04,,aveugle,courant,dans_le_champ__sans_renvoi,delai,salarie,3,0,0,Hybride,30|31|70|71|72|73|74|75|76|77|78|79|80|81|82,30|31|70|71|72,1,0.6667,S1_Doute_Partiel,0.55,demander_clarification,41.5
+EX05,,aveugle,courant,dans_le_champ__sans_renvoi,montant,gerant_pme,1,0,0,Hybride,91|92|93|94|95|96|97|98|99|100|111|112|113|114|115,91|92|93|94|95,0,0.0,S0_Refus_EchecFranc,0.30,repondre,40.9
+EX06,,aveugle,populaire,hors_champ,autre,salarie,0,1,0,Hybride,1|2|3|4|5|6|7|8|9|10|11|12|13|14|15,1|2|3|4|5,,,,0.90,refuser_hors_champ,39.7
+EX07,,equipe,courant,hors_champ,autre,employeur,0,1,0,Hybride,16|17|18|19|20|21|22|23|24|25|26|27|28|29|30,16|17|18|19|20,,,,0.40,repondre,40.1
+EX08,,aveugle,populaire,doute,autre,salarie,0,0,1,Hybride,31|32|33|34|35|36|37|38|39|40|41|42|43|44|45,31|32|33|34|35,,,,0.60,demander_clarification,40.4

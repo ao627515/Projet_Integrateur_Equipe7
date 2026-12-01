@@ -1,0 +1,140 @@
+"""Tests du bootstrap apparié par famille et des métriques de refus (J5), sur données fictives."""
+
+from __future__ import annotations
+
+import copy
+import tempfile
+import unittest
+from pathlib import Path
+
+from src.evaluation.bootstrap import (
+    COLONNES_ATTENDUES,
+    bootstrap_apparie,
+    charger_resultats,
+    convertir_binaire,
+)
+from src.evaluation.metriques_refus import resume_refus
+
+FIXTURE = Path(__file__).parent / "fixtures" / "resultats_exemple_alexis.csv"
+
+
+class TestChargement(unittest.TestCase):
+    def test_fixture_types(self) -> None:
+        lignes = charger_resultats(FIXTURE)
+        self.assertEqual(len(lignes), 16)
+        premiere = lignes[0]
+        self.assertEqual(premiere["hors_champ"], 0)
+        self.assertEqual(premiere["succes5"], 1.0)
+        self.assertEqual(premiere["famille_id"], "FAM_A")
+        self.assertIsNone(lignes[2]["famille_id"])
+        self.assertIsNone(lignes[5]["succes5"])
+
+    def test_convertir_binaire_tolerant(self) -> None:
+        for valeur in (1, True, "1", "True", "true", " TRUE "):
+            self.assertEqual(convertir_binaire(valeur, "hors_champ"), 1)
+        for valeur in (0, False, "0", "False", "false"):
+            self.assertEqual(convertir_binaire(valeur, "hors_champ"), 0)
+
+    def test_convertir_binaire_erreur_claire(self) -> None:
+        for valeur in (2, "2", "oui", "", None, 0.5):
+            with self.assertRaises(ValueError) as ctx:
+                convertir_binaire(valeur, "doute")
+            self.assertIn("doute", str(ctx.exception))
+
+    def test_chargement_true_false_texte(self) -> None:
+        texte = FIXTURE.read_text(encoding="utf-8").splitlines()
+        entete, ligne = texte[0], texte[1].split(",")
+        ligne[COLONNES_ATTENDUES.index("hors_champ")] = "False"
+        ligne[COLONNES_ATTENDUES.index("doute")] = "True"
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = Path(dossier) / "r.csv"
+            chemin.write_text(entete + "\n" + ",".join(ligne) + "\n", encoding="utf-8")
+            lignes = charger_resultats(chemin)
+        self.assertEqual(lignes[0]["hors_champ"], 0)
+        self.assertEqual(lignes[0]["doute"], 1)
+
+    def test_chargement_valeur_invalide(self) -> None:
+        texte = FIXTURE.read_text(encoding="utf-8").splitlines()
+        entete, ligne = texte[0], texte[1].split(",")
+        ligne[COLONNES_ATTENDUES.index("hors_champ")] = "peut-etre"
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = Path(dossier) / "r.csv"
+            chemin.write_text(entete + "\n" + ",".join(ligne) + "\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                charger_resultats(chemin)
+
+
+class TestBootstrap(unittest.TestCase):
+    def setUp(self) -> None:
+        self.lignes = charger_resultats(FIXTURE)
+
+    def test_familles_et_ecart(self) -> None:
+        res = bootstrap_apparie(self.lignes, "Hybride", n_iterations=2000)
+        # 5 questions dans le champ : FAM_A (EX01, EX02) + 3 questions sans famille_id.
+        self.assertEqual(res["n_questions"], 5)
+        self.assertEqual(res["n_familles"], 4)
+        # Succès@5 : Hybride 4/5, BM25 3/5 -> +20 pts.
+        self.assertEqual(res["ecart_pts"], 20.0)
+        self.assertLessEqual(res["ic95_bas_pts"], res["ecart_pts"])
+        self.assertGreaterEqual(res["ic95_haut_pts"], res["ecart_pts"])
+
+    def test_reproductible(self) -> None:
+        a = bootstrap_apparie(self.lignes, "Hybride", metrique="rappel5", n_iterations=2000)
+        b = bootstrap_apparie(self.lignes, "Hybride", metrique="rappel5", n_iterations=2000)
+        self.assertEqual(a, b)
+
+    def test_systeme_identique_ecart_nul(self) -> None:
+        res = bootstrap_apparie(self.lignes, "BM25", reference="BM25", n_iterations=500)
+        self.assertEqual((res["ecart_pts"], res["ic95_bas_pts"], res["ic95_haut_pts"]), (0.0, 0.0, 0.0))
+        self.assertFalse(res["significatif"])
+
+    def test_filtre_origine(self) -> None:
+        res = bootstrap_apparie(self.lignes, "Hybride", origine="aveugle", n_iterations=500)
+        self.assertEqual(res["n_questions"], 4)
+        self.assertEqual(res["n_familles"], 3)
+
+    def test_questions_non_appariees(self) -> None:
+        lignes = [l for l in self.lignes if not (l["systeme"] == "BM25" and l["id_question"] == "EX04")]
+        with self.assertRaises(ValueError):
+            bootstrap_apparie(lignes, "Hybride", n_iterations=100)
+
+
+class TestRefus(unittest.TestCase):
+    def setUp(self) -> None:
+        self.lignes = charger_resultats(FIXTURE)
+
+    def test_taux_hybride(self) -> None:
+        res = resume_refus(self.lignes, "Hybride")
+        self.assertEqual((res["n_dans_le_champ"], res["n_hors_champ"], res["n_doute"]), (5, 2, 1))
+        self.assertEqual(res["refus_hors_champ_pct"], 50.0)
+        self.assertEqual(res["faux_refus_pct"], 20.0)
+        self.assertEqual(res["clarif_doute_pct"], 100.0)
+        self.assertEqual(res["prudence_doute_pct"], 100.0)
+        self.assertEqual(res["auc_roc"], 0.9)
+        self.assertEqual(res["matrice_confusion"]["dans_le_champ"]["demander_clarification"], 1)
+
+    def test_score_inverse_donne_1_moins_auc(self) -> None:
+        normal = resume_refus(self.lignes, "Hybride")
+        lignes_inversees = copy.deepcopy(self.lignes)
+        for ligne in lignes_inversees:
+            ligne["score_refus"] = -ligne["score_refus"]
+        # Score inversé lu avec le mauvais sens : l'AUC devient 1 - AUC.
+        faux_sens = resume_refus(lignes_inversees, "Hybride")
+        self.assertAlmostEqual(faux_sens["auc_roc"], 1.0 - normal["auc_roc"], places=3)
+        # Avec sens="hors_sujet_bas", on retrouve l'AUC d'origine.
+        bon_sens = resume_refus(lignes_inversees, "Hybride", sens="hors_sujet_bas")
+        self.assertAlmostEqual(bon_sens["auc_roc"], normal["auc_roc"], places=3)
+
+    def test_sens_invalide(self) -> None:
+        with self.assertRaises(ValueError):
+            resume_refus(self.lignes, "Hybride", sens="haut")
+
+    def test_decision_invalide(self) -> None:
+        lignes = copy.deepcopy(self.lignes)
+        lignes[0]["decision_refus"] = "refuser"
+        with self.assertRaises(ValueError):
+            resume_refus(lignes, "BM25")
+
+
+if __name__ == "__main__":
+    unittest.main()
