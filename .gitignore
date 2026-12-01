@@ -53,3 +53,8 @@ Thumbs.db
 
 reports/stage2_validation_cache.jsonl
 reports/test_stage2_cache.jsonl
+
+# Copies locales des caches et journaux LLM posées à la racine du dépôt
+/llm_audit.jsonl
+/stage2_validation_cache.jsonl
+/llm.log.txt
