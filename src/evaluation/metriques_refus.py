@@ -1,4 +1,4 @@
-"""Métriques de refus (Partie 2 du protocole) calculées sur les résultats Test par question.
+"""Métriques de refus calculées sur les résultats de test par question.
 
 Convention du contrat pour ``score_refus`` : plus ``score_refus`` est haut, plus la
 question est probablement hors sujet. Si un fichier suit la convention inverse, passer
@@ -33,6 +33,8 @@ def resume_refus(
 
     - refus_hors_champ_pct : questions hors_champ dont la décision n'est pas "repondre" ;
     - faux_refus_pct : questions dans_le_champ dont la décision n'est pas "repondre" ;
+    - faux_refus_strict_pct : questions dans_le_champ avec "refuser_hors_champ" uniquement ;
+    - clarif_dans_le_champ_pct : questions dans_le_champ avec "demander_clarification" ;
     - clarif_doute_pct : questions doute avec la décision "demander_clarification" ;
     - prudence_doute_pct : questions doute dont la décision n'est pas "repondre" ;
     - auc_roc : AUC de score_refus (hors_champ = positif contre dans_le_champ).
@@ -97,6 +99,10 @@ def resume_refus(
         "n_doute": n_dt,
         "refus_hors_champ_pct": _pourcentage(n_hc - matrice["hors_champ"]["repondre"], n_hc),
         "faux_refus_pct": _pourcentage(n_in - matrice["dans_le_champ"]["repondre"], n_in),
+        "faux_refus_strict_pct": _pourcentage(matrice["dans_le_champ"]["refuser_hors_champ"], n_in),
+        "clarif_dans_le_champ_pct": _pourcentage(
+            matrice["dans_le_champ"]["demander_clarification"], n_in
+        ),
         "clarif_doute_pct": _pourcentage(matrice["doute"]["demander_clarification"], n_dt),
         "prudence_doute_pct": _pourcentage(n_dt - matrice["doute"]["repondre"], n_dt),
         "auc_roc": auc,

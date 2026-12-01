@@ -17,6 +17,9 @@ from src.common.paths import (
     DEFAULT_VALIDATION_PATH,
     assert_not_test_dataset,
 )
+from src.evaluation.analyse_erreurs import run_error_analysis, run_error_analysis_from_json
+from src.evaluation.bootstrap import bootstrap_apparie, charger_resultats
+from src.evaluation.metriques_refus import resume_refus
 from src.evaluation.preflight import (
     EXPECTED_TEST_SHA256,
     compute_file_sha256,
@@ -558,19 +561,20 @@ class FinalEvaluationTests(unittest.TestCase):
             self.assertEqual(tuple(rows[0].keys()), JOURNAL_COLUMNS)
             self.assertIn("fake/llm-verifier", rows[0]["modele"])
 
-            # 3. Reprise sur cache -> 0 appel LLM supplémentaire
+            # 3. Reprise sur cache -> 0 appel LLM supplémentaire et priorité aux modèles observés
             pipe_resume, backend_resume = _build_test_pipeline(failing_llm=False)
             rep_resume = run_stage2_validation(
                 articles,
                 val_items,
                 selected_pipeline=pipe_resume,
-                llm_models=("fake/llm-verifier",),
+                llm_models=("autre/modele-configure",),
                 cache_path=cache_path,
                 journal_path=csv_path,
                 write_journal=False,
             )
             self.assertEqual(backend_resume.calls, 0)
             self.assertEqual(rep_resume.n_from_cache, len(val_items))
+            self.assertEqual(rep_resume.llm_models, ("fake/llm-verifier",))
 
     def test_rate_limit_config_429_retry_and_post_call_delay_only_on_live_llm(self) -> None:
         cfg = load_llm_config(
@@ -776,6 +780,237 @@ class FinalEvaluationTests(unittest.TestCase):
             self.assertEqual(
                 res2["models"][sel_cfg.model_label]["summary_raw"],
                 res1["models"][sel_cfg.model_label]["summary_raw"],
+            )
+
+    def test_csv_export_integrates_with_bootstrap_refus_and_error_analysis(self) -> None:
+        articles = _sample_articles(20)
+        val_items = _make_validation_samples()
+        test_items = [
+            TestQuestionDTO(
+                id="TI01",
+                question="Quelle est la durée maximale de la période d'essai ?",
+                origine="aveugle",
+                statut_champ="dans_le_champ",
+                renvoi_externe="non",
+                strate="S1",
+                persona="salarie",
+                registre="courant",
+                forme="question",
+                type_question="factuelle_simple",
+                theme_titre="TITRE 1 : CONTRAT",
+                famille_id="FAM_T1",
+                difficulte="facile",
+                comportement_attendu="repondre",
+                article_principal=1,
+            ),
+            TestQuestionDTO(
+                id="TI02",
+                question="Combien de temps dure l'essai selon le contrat ?",
+                origine="aveugle",
+                statut_champ="dans_le_champ",
+                renvoi_externe="non",
+                strate="S1",
+                persona="salarie",
+                registre="populaire",
+                forme="question",
+                type_question="factuelle_simple",
+                theme_titre="TITRE 1 : CONTRAT",
+                famille_id="FAM_T1",
+                difficulte="moyenne",
+                comportement_attendu="repondre",
+                article_principal=1,
+            ),
+            TestQuestionDTO(
+                id="TI03",
+                question="Quel est le salaire minimum mensuel et le bulletin de paie ?",
+                origine="equipe",
+                statut_champ="dans_le_champ",
+                renvoi_externe="oui",
+                strate="S2",
+                persona="employeur",
+                registre="soutenu",
+                forme="question",
+                type_question="multi_articles",
+                theme_titre="TITRE 2 : SALAIRE",
+                famille_id=None,
+                difficulte="moyenne",
+                comportement_attendu="repondre",
+                article_principal=2,
+                articles_complementaires=[7],
+            ),
+            TestQuestionDTO(
+                id="TI04",
+                question="Comment déclarer l'impôt foncier cadastral ?",
+                origine="aveugle",
+                statut_champ="hors_champ",
+                renvoi_externe="non",
+                strate="HC",
+                persona="citoyen",
+                registre="courant",
+                forme="question",
+                type_question="hors_champ",
+                theme_titre="Hors code",
+                famille_id=None,
+                difficulte="facile",
+                comportement_attendu="refuser_hors_champ",
+            ),
+            TestQuestionDTO(
+                id="TI05",
+                question="Accident du travail ou assurance maladie complémentaire ?",
+                origine="equipe",
+                statut_champ="doute",
+                renvoi_externe="oui",
+                strate="DT",
+                persona="salarie",
+                registre="courant",
+                forme="question",
+                type_question="ambigue",
+                theme_titre="TITRE 5 : SECURITE",
+                famille_id=None,
+                difficulte="difficile",
+                comportement_attendu="demander_clarification",
+            ),
+        ]
+
+        rep_cfg = RepresentationConfig(
+            include_metadata=True,
+            remove_stop=True,
+            use_stemming=True,
+            normalize_numbers=True,
+        )
+        sel_cfg = SelectedRetrievalConfig(candidate_k=15, top_k=5)
+        bm25_ret = BM25Retriever("BM25_s1", rep_config=rep_cfg)
+        dense_ret = _FakeDenseRetriever()
+        hyb_ret = HybridRetriever(
+            "Hyb_s1",
+            retrievers=[bm25_ret, dense_ret],
+            fusion_strategy=WeightedMinMaxFusion(),
+            weights=[0.1, 0.9],
+            confidence_retriever_idx=1,
+        )
+        rerank_ret = RerankRetriever(
+            name=sel_cfg.model_label,
+            base_retriever=hyb_ret,
+            backend=_FakeRerankerBackend(),
+            candidate_k=15,
+            include_metadata=True,
+        )
+        pipeline = SelectedRetrievalPipeline(
+            bm25_retriever=bm25_ret,
+            dense_retriever=dense_ret,
+            hybrid_retriever=hyb_ret,
+            rerank_retriever=rerank_ret,
+            refusal_filter=Stage1RefusalFilter(max_false_refusal_rate=0.10, random_state=42),
+            cascade_assistant=CascadeAssistant(verifier=LLMRefusalVerifier(_FakeLLMBackend())),
+            config=sel_cfg,
+        )
+        refs = build_reference_retrievers(sel_cfg, shared_dense=dense_ret)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_json = Path(tmpdir) / "resultats_bruts_test.json"
+            out_per_q_csv = Path(tmpdir) / "resultats_test_par_question.csv"
+            out_journal_csv = Path(tmpdir) / "journal_experiences.csv"
+            payload = run_single_pass_evaluation(
+                articles,
+                val_items,
+                test_items,
+                selected_pipeline=pipeline,
+                reference_retrievers=refs,
+                output_path=out_json,
+                csv_output_path=out_per_q_csv,
+                journal_path=out_journal_csv,
+            )
+            self.assertTrue(out_per_q_csv.exists())
+            self.assertEqual(payload["metadata"]["csv_output_path"], str(out_per_q_csv))
+
+            sel_per_q = payload["models"][sel_cfg.model_label]["per_question"]
+            for idx, item in enumerate(test_items):
+                self.assertEqual(sel_per_q[idx]["question"], item.question)
+
+            lignes = charger_resultats(out_per_q_csv)
+            systemes = {row["systeme"] for row in lignes}
+            self.assertEqual(
+                systemes,
+                {
+                    "BM25",
+                    "TFIDF",
+                    "BM25_enrichi",
+                    "Hybride",
+                    "Selected_FiltreAmont",
+                    "Selected_CascadeLLM",
+                },
+            )
+            self.assertEqual(len(lignes), 6 * len(test_items))
+
+            for met in ("succes5", "rappel5"):
+                bs = bootstrap_apparie(
+                    lignes,
+                    "Selected_CascadeLLM",
+                    reference="BM25",
+                    metrique=met,
+                    n_iterations=200,
+                )
+                self.assertEqual(bs["n_questions"], 3)
+                self.assertEqual(bs["n_familles"], 2)
+
+            refus_by_sys = {}
+            for sys_name in ("Selected_FiltreAmont", "Selected_CascadeLLM"):
+                refus = resume_refus(lignes, sys_name)
+                refus_by_sys[sys_name] = refus
+                self.assertEqual(refus["n_dans_le_champ"], 3)
+                self.assertEqual(refus["n_hors_champ"], 1)
+                self.assertEqual(refus["n_doute"], 1)
+                self.assertIn("faux_refus_strict_pct", refus)
+                self.assertIn("clarif_dans_le_champ_pct", refus)
+
+            with out_journal_csv.open("r", encoding="utf-8", newline="") as handle:
+                journal_rows = list(csv.DictReader(handle))
+            sel_journal = journal_rows[-1]
+            expected_hc = (
+                f"filtre_amont={refus_by_sys['Selected_FiltreAmont']['refus_hors_champ_pct']:.1f}"
+                f" / cascade={refus_by_sys['Selected_CascadeLLM']['refus_hors_champ_pct']:.1f}"
+            )
+            expected_fr = (
+                f"filtre_amont={refus_by_sys['Selected_FiltreAmont']['faux_refus_pct']:.1f}"
+                f" / cascade={refus_by_sys['Selected_CascadeLLM']['faux_refus_pct']:.1f}"
+            )
+            self.assertEqual(sel_journal["refus_hors_champ_oof_pct"], expected_hc)
+            self.assertEqual(sel_journal["faux_refus_oof_pct"], expected_fr)
+
+            err_report = run_error_analysis(
+                pipeline.rerank_retriever,
+                test_items,
+                top_k=5,
+                candidate_k=15,
+                save_figure=False,
+            )
+            self.assertEqual(err_report.n_in_scope, 3)
+            self.assertEqual(err_report.family_stability.n_paires, 1)
+            self.assertIsNotNone(err_report.stage_comparison)
+
+            err_from_json = run_error_analysis_from_json(
+                out_json,
+                top_k=5,
+                candidate_k=15,
+                save_figure=False,
+            )
+            self.assertEqual(err_from_json.n_in_scope, err_report.n_in_scope)
+            self.assertEqual(err_from_json.succes5_global_pct, err_report.succes5_global_pct)
+            self.assertEqual(err_from_json.rappel5_global_pct, err_report.rappel5_global_pct)
+            self.assertEqual(
+                err_from_json.family_stability.n_paires,
+                err_report.family_stability.n_paires,
+            )
+            self.assertIsNotNone(err_from_json.stage_comparison)
+            assert err_from_json.stage_comparison is not None
+            assert err_report.stage_comparison is not None
+            self.assertEqual(
+                err_from_json.stage_comparison.succes5_stage1_pct,
+                err_report.stage_comparison.succes5_stage1_pct,
+            )
+            self.assertEqual(
+                err_from_json.stage_comparison.succes5_stage2_pct,
+                err_report.stage_comparison.succes5_stage2_pct,
             )
 
 

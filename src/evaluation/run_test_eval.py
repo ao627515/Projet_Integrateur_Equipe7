@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import time
 from datetime import datetime, timezone
@@ -31,12 +33,126 @@ from src.retrieval.schemas import ArticleDTO, ExperimentRowDTO
 from src.retrieval.selected_pipeline import SelectedRetrievalPipeline
 
 DEFAULT_RAW_TEST_RESULTS_PATH: Path = REPORTS_DIR / "resultats_bruts_test.json"
+DEFAULT_TEST_CSV_RESULTS_PATH: Path = REPORTS_DIR / "resultats_test_par_question.csv"
 DEFAULT_TEST_STAGE2_CACHE_PATH: Path = REPORTS_DIR / "test_stage2_cache.jsonl"
+
+CSV_RESULTS_COLUMNS: tuple[str, ...] = (
+    "id_question",
+    "famille_id",
+    "origine",
+    "registre",
+    "strate",
+    "type_question",
+    "persona",
+    "nb_articles_attendus",
+    "hors_champ",
+    "doute",
+    "systeme",
+    "top15_etage1",
+    "top5_etage2",
+    "succes5",
+    "rappel5",
+    "cas_6",
+    "score_refus",
+    "decision_refus",
+    "temps_ms",
+)
+
+
+def _csv_system_name(model_name: str) -> str:
+    """Normalise le nom d'un système pour l'export CSV par question."""
+    low = model_name.lower()
+    if model_name == "BM25" or "bm25 brut" in low:
+        return "BM25"
+    if "tf-idf" in low or "tfidf" in low:
+        return "TFIDF"
+    if "bm25 enrichi" in low:
+        return "BM25_enrichi"
+    if "hybride" in low:
+        return "Hybride"
+    return model_name
+
+
+def _join_nums(nums: Sequence[int] | None) -> str:
+    return "|".join(str(int(n)) for n in (nums or ()))
+
+
+def _fmt_opt(val: Any) -> str:
+    if val is None:
+        return ""
+    return str(val)
+
+
+def export_results_to_csv(payload: Mapping[str, Any], output_path: Path) -> Path:
+    """Exporte les résultats par question et par système au format CSV plat."""
+    rows: list[dict[str, str]] = []
+    for model_name, block in payload["models"].items():
+        is_selected = bool(block.get("is_selected"))
+        for row in block["per_question"]:
+            statut_champ = row.get("statut_champ")
+            base = {
+                "id_question": str(row["id"]),
+                "famille_id": "" if row.get("famille_id") is None else str(row["famille_id"]),
+                "origine": str(row.get("origine") or ""),
+                "registre": str(row.get("registre") or ""),
+                "strate": str(row.get("strate") or ""),
+                "type_question": str(row.get("type_question") or ""),
+                "persona": str(row.get("persona") or ""),
+                "nb_articles_attendus": str(int(row.get("n_articles_attendus", 0))),
+                "hors_champ": "1" if statut_champ == "hors_champ" else "0",
+                "doute": "1" if statut_champ == "doute" else "0",
+                "top5_etage2": _join_nums(row.get("top5_numeros")),
+                "succes5": _fmt_opt(row.get("succes5")),
+                "rappel5": _fmt_opt(row.get("rappel5")),
+                "cas_6": _fmt_opt(row.get("case_6")),
+            }
+            if is_selected:
+                top15 = _join_nums(row.get("stage1_top15_numeros"))
+                score_refus = _fmt_opt(row.get("stage1_prob_hc"))
+                rows.append(
+                    {
+                        **base,
+                        "systeme": "Selected_FiltreAmont",
+                        "top15_etage1": top15,
+                        "score_refus": score_refus,
+                        "decision_refus": _fmt_opt(row.get("stage1_action")),
+                        "temps_ms": _fmt_opt(row.get("retrieval_latency_ms")),
+                    }
+                )
+                rows.append(
+                    {
+                        **base,
+                        "systeme": "Selected_CascadeLLM",
+                        "top15_etage1": top15,
+                        "score_refus": score_refus,
+                        "decision_refus": _fmt_opt(row.get("final_action")),
+                        "temps_ms": _fmt_opt(row.get("total_latency_ms")),
+                    }
+                )
+            else:
+                rows.append(
+                    {
+                        **base,
+                        "systeme": _csv_system_name(model_name),
+                        "top15_etage1": "",
+                        "score_refus": "",
+                        "decision_refus": "",
+                        "temps_ms": _fmt_opt(row.get("retrieval_latency_ms")),
+                    }
+                )
+
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=CSV_RESULTS_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    atomic_write_text(output_path, buf.getvalue())
+    return output_path
 
 
 def _item_metadata_dict(item: TestQuestionDTO) -> dict[str, Any]:
     return {
         "id": item.id,
+        "question": item.question,
         "origine": item.origine,
         "statut_champ": item.statut_champ,
         "renvoi_externe": item.renvoi_externe,
@@ -45,6 +161,7 @@ def _item_metadata_dict(item: TestQuestionDTO) -> dict[str, Any]:
         "registre": item.registre,
         "forme": item.forme,
         "type_question": item.type_question,
+        "theme_titre": item.theme_titre,
         "famille_id": item.famille_id,
         "difficulte": item.difficulte,
         "comportement_attendu": item.comportement_attendu,
@@ -110,16 +227,16 @@ def _format_pct(value: float) -> str:
     return f"{value:.1f} (test)"
 
 
-def _action_rate_pct(
+def _non_answer_rate_pct(
     action_counts: Mapping[str, Mapping[str, int]],
     statut: str,
-    action: str,
 ) -> float:
     bucket = action_counts.get(statut, {})
     total = sum(bucket.values())
     if total == 0:
         return 0.0
-    return round(100.0 * bucket.get(action, 0) / total, 1)
+    non_answer = total - bucket.get("repondre", 0)
+    return round(100.0 * non_answer / total, 1)
 
 
 def run_single_pass_evaluation(
@@ -133,6 +250,7 @@ def run_single_pass_evaluation(
     author: str | None = None,
     random_state: int = DEFAULT_RANDOM_STATE,
     output_path: Path | None = None,
+    csv_output_path: Path | None = None,
     journal_path: Path | None = None,
     cache_path: Path | None = None,
     refusal_threshold: float = DEFAULT_RAPPEL_REFUSAL_THRESHOLD,
@@ -307,10 +425,10 @@ def run_single_pass_evaluation(
         100.0 * sel_summary["case_6_counts"]["S1_Refus_CouvInsuff"] / in_scope_total,
         1,
     )
-    hc_s1 = _action_rate_pct(sel_summary["stage1_action_counts"], "hors_champ", "refuser_hors_champ")
-    fr_s1 = _action_rate_pct(sel_summary["stage1_action_counts"], "dans_le_champ", "refuser_hors_champ")
-    hc_s2 = _action_rate_pct(sel_summary["final_action_counts"], "hors_champ", "refuser_hors_champ")
-    fr_s2 = _action_rate_pct(sel_summary["final_action_counts"], "dans_le_champ", "refuser_hors_champ")
+    hc_s1 = _non_answer_rate_pct(sel_summary["stage1_action_counts"], "hors_champ")
+    fr_s1 = _non_answer_rate_pct(sel_summary["stage1_action_counts"], "dans_le_champ")
+    hc_s2 = _non_answer_rate_pct(sel_summary["final_action_counts"], "hors_champ")
+    fr_s2 = _non_answer_rate_pct(sel_summary["final_action_counts"], "dans_le_champ")
 
     journal_rows.append(
         ExperimentRowDTO(
@@ -418,6 +536,7 @@ def run_single_pass_evaluation(
             "n_fallback_degraded": n_fallback_degraded,
             "n_from_cache": n_from_cache,
             "cache_path": str(cache_path) if cache_path is not None else None,
+            "csv_output_path": str(csv_output_path) if csv_output_path is not None else None,
             "llm_models_used": llm_models_used,
             "journal_written": journal_written,
             "journal_skip_reason": journal_skip_reason,
@@ -432,13 +551,19 @@ def run_single_pass_evaluation(
             json.dumps(payload, ensure_ascii=False, indent=2),
         )
 
+    if csv_output_path is not None:
+        export_results_to_csv(payload, csv_output_path)
+
     return payload
 
 
 __all__ = [
+    "CSV_RESULTS_COLUMNS",
     "DEFAULT_JOURNAL_PATH",
     "DEFAULT_RAW_TEST_RESULTS_PATH",
+    "DEFAULT_TEST_CSV_RESULTS_PATH",
     "DEFAULT_TEST_STAGE2_CACHE_PATH",
     "DEFAULT_TOP_K",
+    "export_results_to_csv",
     "run_single_pass_evaluation",
 ]

@@ -77,7 +77,10 @@ def has_provider_api_key(
     env_map = _resolve_env_map(env_path, environ)
     missing_hints: list[str] = []
 
-    for model_name in config.models:
+    models_to_check = (
+        (config.models[0],) if config.routing_strategy == "single" else config.models
+    )
+    for model_name in models_to_check:
         prefix = model_name.split("/", 1)[0].strip().lower() if "/" in model_name else "openai"
         if prefix in ("ollama", "ollama_chat"):
             return True, "OK"

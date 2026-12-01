@@ -27,15 +27,15 @@ Un rôle définit une responsabilité principale sans cloisonnement : chacun cod
 - **Méthode et rituels :** cycle data **CRISP-DM** avec **tranche verticale** rapide *(chaîne complète dès BM25 avant d'itérer)* et cycles hebdomadaires sur Kanban **GitHub Projects** (`À faire`, `En cours`, `En relecture`, `Terminé`). Planification le jeudi (30 min), point fixe le lundi à 22 h (45 min, Meet/WhatsApp vocal), 2 à 3 synchros de 10 min par semaine et rétrospective hebdomadaire dans `docs/journal_de_bord.md`.
 - **Règles internes :** décisions à la majorité (le chef de projet tranche), préavis **36 h** en cas de retard, réponse sous **24 h en semaine / 12 h le week-end** *(disponibilité accrue pour les phases intensives du week-end ; WhatsApp pour l'urgent)*, relecture croisée obligatoire et suivi via Git, journal de bord, présence et revue entre pairs.
 
-## 3. Planning (19/11 au 22/12/2026), tâches bloquantes et marges
+## 3. Planning (19/11 au 12/12/2026), tâches bloquantes et marges
 
-| Période | Phase | Objectifs du cycle | Échéance |
+| Séance et échéance | Phase | Objectifs du cycle (2 jalons après chaque séance) | Jalons / Livrables |
 | :--- | :--- | :--- | :---: |
-| **19/11 au 24/11** | Organisation et données | Dépôt public + Kanban + 1 PR/contributeur ; extraction OCR des 2 PDF officiels (`1..441` dans `data/processed/code_travail_2026_articles_verifies.json`/`.csv`), exploration, consignes, jeu de **270 q.** (`206 aveugle / 64 equipe`) et calendrier juriste. | 24/11 |
-| **26/11 au 01/12** | Modélisation et évaluation | Découpage 70/30 stratifié groupé par `famille_id` (`189 / 81`, gelé après validation juriste 100 %, `Test` verrouillé) ; baseline **BM25** + tranche verticale ; métriques (`Succès@5`, `Rappel@5`, matrice 6 cas, bootstrap 95 %), réglage des seuils et audit du prompt sur `Validation`. | 01/12 |
-| **03/12 au 08/12** | Modélisation itérative et déploiement | **Embeddings** *(sens)* + **hybride** réglés sur `Validation`, puis évaluation finale sur `Test` (audit ≥ 30 réponses) ; application web PC/smartphone, mode dégradé local sans LLM et **essai utilisateurs** (≥ 10 testeurs). | 08/12 |
-| **10/12 au 15/12** | Évaluation finale | Bilan métier, documentation finale, audit reproductibilité (`uv sync`, tests verts) et éthique. | 15/12 |
-| **16/12 au 22/12** | Clôture | Démonstration en direct du produit par les 3 contributeurs. | 16-22/12 |
+| **19/11 → 24/11** | Organisation et données | Dépôt public + Kanban + 1 PR/contributeur ; extraction OCR des 2 PDF officiels (`1..441` dans `data/processed/code_travail_2026_articles_verifies.json`/`.csv`), exploration, consignes, jeu de **270 q.** (`206 aveugle / 64 equipe`) et calendrier juriste. | **J2 et J3** *(rendus le 24/11)* |
+| **26/11 → 30/11 et 01/12** | Modélisation et évaluation | Découpage 70/30 stratifié groupé par `famille_id` (`189 / 81`, gelé après validation juriste 100 %, `Test` verrouillé) ; **BM25**, sémantique, **hybride** et **Cross-Encoder**, refus + vérificateur LLM, évaluation finale sur `Test`, bootstrap 95 % et audit ≥ 30 réponses. | **J4** *(rendu dim. 30/11)* + **J5** *(01/12)* |
+| **02/12 → après 02/12** | Prototype et essai terrain | Application web PC/smartphone, mode dégradé local sans LLM, finalisation technique et **essai utilisateurs** (≥ 10 testeurs). | **J6 et J7** *(restants après le 02/12)* |
+| **Vendredi 04/12 → avant 12/12** | Rédaction et soutenance | Bilan métier, audit reproductibilité (`uv sync`, tests verts), audit éthique, rédaction finale et préparation de la soutenance. | **Rapport + Support** *(après le 04/12)* |
+| **Samedi 12/12** | Clôture | Présentation finale et démonstration en direct du produit par les 3 contributeurs. | **Présentation finale (12/12)** |
 
 **Tâches bloquantes :** **(1)** dépôt public propre (zéro contact ni clé API, Kanban actif, 1 PR relue par contributeur) ; **(2)** corpus vérifié `1..441` (promulgation confirmée au **25 mai 2026**, décret n° 2026-0613/PF) ; **(3)** validation par `SOULAMA Grace Hope` des 270 questions (`revue_juriste_270.csv`) avant gel du découpage `189 / 81`. **Marges :** ~20 % par semaine (coupures réseau/électricité, OCR, retours CRISP-DM) et expérimentations bornées (*timebox*) à 1,5 à 2 jours max.
 

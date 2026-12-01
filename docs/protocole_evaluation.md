@@ -146,10 +146,13 @@ La mesure de score utilisée pour `s₁` et `Δ₁₂` dépend de la méthode de
 
 Le choix final entre le seuil simple (`s₁ < τ_score` seul) et la règle combinée (`s₁` + `Δ₁₂`), ainsi que les valeurs numériques de `τ_score`, `τ_haut` et `τ_marge`, sont fixés **uniquement sur `Validation`**.
 
+> **Évolution actée (architecture à 2 étages, 30/11–01/12) :** l'étage 1 numérique (`Stage1RefusalFilter`, régression logistique OOF à 6 signaux sur le Cross-Encoder et les scores amont) est conservé en filtre amont conservateur à faible faux refus (`6,4 %` en OOF sur `Validation`), relayé par un 2e filtre vérificateur LLM (`CascadeAssistant` + `LLMRefusalVerifier`, voir `docs/modeles_recherche.md` section 7 et `docs/guide_llm.md`).
+
 ### 3.2 Métriques et critères de succès (refus et zone de doute)
 Sur le jeu `Test` (`15` questions `hors_champ`, `6` questions `doute` et `60` questions `dans_le_champ`) :
-- **Taux de refus correct (`hors_champ`)** = part des questions `hors_champ` effectivement refusées. **Cible : ≥ 80 %.**
-- **Taux de faux refus (questions légitimes)** = part des questions `dans_le_champ` refusées à tort. **Cible : ≤ 10 %.**
+- **Convention unifiée (`action != "repondre"`) :** un refus global (ou non-réponse) regroupe `refuser_hors_champ` et `demander_clarification`, complété dans les rapports par `faux_refus_strict` (`refuser_hors_champ` uniquement) et `clarif_dans_le_champ`.
+- **Taux de refus correct (`hors_champ`)** = part des questions `hors_champ` dont la décision n'est pas `repondre`. **Cible : ≥ 80 %.**
+- **Taux de faux refus (questions légitimes)** = part des questions `dans_le_champ` dont la décision n'est pas `repondre`. **Cible : ≤ 10 %.**
 - **Taux de clarification pertinente (`doute`)** = part des `6` questions `doute` donnant lieu à une demande de précision pertinente, sans réponse péremptoire erronée.
 
 ---
@@ -159,7 +162,7 @@ Sur le jeu `Test` (`15` questions `hors_champ`, `6` questions `doute` et `60` qu
 Le contrôle automatique des numéros d'articles vérifie que chaque article cité existe dans la loi et provient bien des extraits fournis (objectif : 0 % de citation inventée). Ce contrôle automatique ne suffit toutefois pas à vérifier que l'explication rédigée par le **LLM** (*Large Language Model*, le modèle de langage générant la synthèse) est juridiquement fidèle et respecte son prompt système.
 
 ### 4.1 Prompt système et paramètres de génération
-La synthèse générée est encadrée par un **prompt système versionné** (`src/generation/prompts.py`), réglé avec une température basse (`temperature = 0` ou `≤ 0,1`) pour limiter les variations et les inventions. Toute évolution du prompt est testée exclusivement sur `Validation`, puis figée avant l'évaluation sur `Test`.
+La synthèse générée est encadrée par un **prompt système versionné** (`src/generation/prompts.py`), réglé avec une température basse (`temperature = 0` ou `≤ 0,1`) pour limiter les variations et les inventions. Toute évolution du prompt est testée exclusivement sur `Validation`, puis figée avant l'évaluation sur `Test`. En implémentation (`src/generation/verifier.py`, `src/generation/cascade.py` et `docs/guide_llm.md`), la sortie suit un contrat **JSON structuré** (`response_format={"type": "json_object"}`) et toute réponse citant un article absent des extraits fournis (`citations_valides=False`) est automatiquement rétrogradée en `demander_clarification`.
 
 ```text
 Tu es un assistant documentaire dédié uniquement à la loi n° 013-2026/ALP du 6 mai 2026

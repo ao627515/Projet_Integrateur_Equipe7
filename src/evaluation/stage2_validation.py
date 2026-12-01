@@ -79,10 +79,10 @@ def _compute_action_rates(
     records: Sequence[tuple[str, str]],
 ) -> tuple[float, float, float]:
     hc_total = sum(1 for st, _ in records if st == "hors_champ")
-    hc_ref = sum(1 for st, act in records if st == "hors_champ" and act == "refuser_hors_champ")
+    hc_ref = sum(1 for st, act in records if st == "hors_champ" and act != "repondre")
     in_total = sum(1 for st, _ in records if st == "dans_le_champ")
     in_ref = sum(
-        1 for st, act in records if st == "dans_le_champ" and act == "refuser_hors_champ"
+        1 for st, act in records if st == "dans_le_champ" and act != "repondre"
     )
     dt_total = sum(1 for st, _ in records if st == "doute")
     dt_prud = sum(1 for st, act in records if st == "doute" and act != "repondre")
@@ -179,7 +179,7 @@ def run_stage2_validation(
     mean_lat = round(sum(latencies_ms) / max(1, len(latencies_ms)), 2)
 
     configured_models = tuple(m.strip() for m in llm_models if m and m.strip())
-    effective_models = configured_models or tuple(observed_models)
+    effective_models = tuple(observed_models) or configured_models
 
     journal_written = False
     journal_skip_reason: str | None = None
@@ -236,7 +236,7 @@ def run_stage2_validation(
                 graine=str(random_state),
                 commentaire=(
                     f"Validation 2e filtre LLM (prompt v{SYSTEM_PROMPT_VERSION}, "
-                    f"filtre_amont={s1_hc:.1f}%, cascade={s2_hc:.1f}%, "
+                    f"filtre_amont_in_sample={s1_hc:.1f}%, cascade={s2_hc:.1f}%, "
                     f"prudence_doute={s2_dt:.1f}%)"
                 ),
             )
