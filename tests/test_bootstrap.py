@@ -7,11 +7,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")  # pas de fenêtre pendant les tests
+import matplotlib.pyplot as plt
+
 from src.evaluation.bootstrap import (
     COLONNES_ATTENDUES,
     bootstrap_apparie,
     charger_resultats,
     convertir_binaire,
+    tracer_intervalles,
 )
 from src.evaluation.metriques_refus import resume_refus
 
@@ -97,6 +103,22 @@ class TestBootstrap(unittest.TestCase):
         lignes = [l for l in self.lignes if not (l["systeme"] == "BM25" and l["id_question"] == "EX04")]
         with self.assertRaises(ValueError):
             bootstrap_apparie(lignes, "Hybride", n_iterations=100)
+
+    def test_graphique_intervalles(self) -> None:
+        resultats = [
+            bootstrap_apparie(self.lignes, "Hybride", metrique="succes5", n_iterations=500),
+            bootstrap_apparie(self.lignes, "Hybride", metrique="rappel5", n_iterations=500),
+        ]
+        with tempfile.TemporaryDirectory() as dossier:
+            chemin = Path(dossier) / "figures" / "intervalles.png"
+            figure = tracer_intervalles(resultats, chemin_sortie=chemin)
+            self.assertTrue(chemin.exists())
+        self.assertEqual(len(figure.axes[0].get_yticklabels()), 2)
+        plt.close(figure)
+
+    def test_graphique_vide(self) -> None:
+        with self.assertRaises(ValueError):
+            tracer_intervalles([])
 
 
 class TestRefus(unittest.TestCase):
