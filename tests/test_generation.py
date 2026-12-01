@@ -249,7 +249,7 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(rr_calls, ["a", "b", "c", "a"])
 
     def test_verifier_parses_three_actions_and_flags_hallucinated_citation(self) -> None:
-        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.0")
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.1")
         articles = _sample_articles()
         req = GenerationRequestDTO(
             query=QueryInput(id="Q010", text="Combien de fois peut-on renouveler l'essai ?"),
@@ -530,6 +530,37 @@ class GenerationTests(unittest.TestCase):
             cfg_fallback, environ={"GROQ_API_KEY": "gsk-only-second"}
         )
         self.assertTrue(ok_fallback)
+
+    def test_verifier_retries_once_on_invalid_json_and_succeeds(self) -> None:
+        articles = _sample_articles()
+        req = GenerationRequestDTO(
+            query=QueryInput(id="Q254", text="Renouvellement de la période d'essai ?"),
+            articles=articles,
+            stage1_action="repondre",
+        )
+        fake_retry = _FakeLLMBackend(
+            [
+                "{malformed json without colon",
+                json.dumps(
+                    {
+                        "action": "repondre",
+                        "reponse": "Un seul renouvellement écrit (Art. 49).",
+                        "articles_cites": [49],
+                        "renvoi_externe_detecte": False,
+                        "raison": "Art. 49 explicite.",
+                    }
+                ),
+            ]
+        )
+        verifier = LLMRefusalVerifier(fake_retry)
+        with self.assertLogs("src.generation", level="WARNING") as logs:
+            verif, completion = verifier.verify(req)
+        self.assertEqual(fake_retry.calls, 2)
+        self.assertEqual(verif.action, "repondre")
+        self.assertEqual(verif.articles_cites, (49,))
+        self.assertTrue(verif.citations_valides)
+        self.assertGreaterEqual(completion.prompt_tokens, 20)
+        self.assertTrue(any("Sortie JSON LLM invalide" in msg for msg in logs.output))
 
 
 @unittest.skipUnless(

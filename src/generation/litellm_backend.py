@@ -68,10 +68,16 @@ def _format_safe_error(model_id: str, exc: Exception, secret: str | None = None)
 
 
 def _is_rate_limit_error(exc: Exception, status_code: int | None) -> bool:
-    if status_code == 429:
+    if status_code in (429, 503, 529):
         return True
     msg = str(exc).lower()
-    return "429" in msg or "rate limit" in msg or "too many requests" in msg
+    return (
+        "429" in msg
+        or "rate limit" in msg
+        or "too many requests" in msg
+        or "overloaded" in msg
+        or "service unavailable" in msg
+    )
 
 
 class LiteLLMBackend:
