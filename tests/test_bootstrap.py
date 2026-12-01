@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 import matplotlib
+import numpy as np
+from sklearn.metrics import roc_auc_score
 
 matplotlib.use("Agg")  # pas de fenêtre pendant les tests
 import matplotlib.pyplot as plt
@@ -19,7 +21,7 @@ from src.evaluation.bootstrap import (
     convertir_binaire,
     tracer_intervalles,
 )
-from src.evaluation.metriques_refus import resume_refus
+from src.evaluation.metriques_refus import _auc_par_paires, bootstrap_refus, resume_refus
 
 FIXTURE = Path(__file__).parent / "fixtures" / "resultats_exemple_alexis.csv"
 
@@ -158,6 +160,25 @@ class TestRefus(unittest.TestCase):
         lignes[0]["decision_refus"] = "refuser"
         with self.assertRaises(ValueError):
             resume_refus(lignes, "BM25")
+
+    def test_bootstrap_refus(self) -> None:
+        res = bootstrap_refus(self.lignes, "Hybride", n_iterations=500)
+        # 8 questions : FAM_A (EX01, EX02) + 6 questions sans famille_id.
+        self.assertEqual(res["n_familles"], 7)
+        self.assertEqual((res["refus_hors_champ_pct"], res["faux_refus_pct"], res["auc_roc"]), (50.0, 20.0, 0.9))
+        for nom in ("refus_hors_champ", "faux_refus"):
+            self.assertLessEqual(res[f"{nom}_ic95_bas"], res[f"{nom}_pct"])
+            self.assertGreaterEqual(res[f"{nom}_ic95_haut"], res[f"{nom}_pct"])
+        self.assertLessEqual(res["auc_roc_ic95_bas"], res["auc_roc"])
+        self.assertGreaterEqual(res["auc_roc_ic95_haut"], res["auc_roc"])
+        self.assertEqual(res, bootstrap_refus(self.lignes, "Hybride", n_iterations=500))
+
+    def test_auc_par_paires_egale_sklearn(self) -> None:
+        hc = np.array([0.9, 0.4, 0.7, 0.7])
+        dans = np.array([0.1, 0.7, 0.5, 0.2, 0.3])
+        y_vrai = [1] * len(hc) + [0] * len(dans)
+        attendu = roc_auc_score(y_vrai, np.concatenate([hc, dans]))
+        self.assertAlmostEqual(_auc_par_paires(hc, dans), attendu)
 
 
 if __name__ == "__main__":
