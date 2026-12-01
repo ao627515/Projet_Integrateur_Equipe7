@@ -217,13 +217,19 @@ En complément des métriques techniques, l'utilité réelle de l'outil est mesu
 
 ## 6. Tableau de restitution des résultats
 
-La restitution présente les résultats séparés `aveugle` (indicateur principal) et `equipe` (indicateur secondaire), complétés par une ventilation par `registre` (`populaire`, `courant`, `soutenu`) et `type_question`.
+La restitution présente les résultats officiels du passage unique sur `data/processed/test.json` (`81` questions, `commit 89e1294`), en distinguant `aveugle` (indicateur principal) et `equipe` (indicateur secondaire). Les seuils cibles fixés avant l'évaluation (`≥ +10 pts`, `≥ 80 %`, `≤ 10 %`) sont conservés tels quels.
 
-| Système | Sous-ensemble | `Succès@5` | `Rappel@5` | Écart vs BM25 (IC 95 % bootstrap) | Refus hors champ (≥ 80 %) | Faux refus légitimes (≤ 10 %) | Clarification `doute` (6 q. Test) | Fidélité / Nombres / Prompt (≥ 30 rép.) |
+| Système | Sous-ensemble | `Succès@5` | `Rappel@5` | Écart vs `BM25 brut` (`IC 95 %` bootstrap) | Refus hors champ (`≥ 80 %`) | Faux refus légitimes (`≤ 10 %`) | Clarification `doute` (`6` q. Test) | Fidélité / Nombres / Prompt (`≥ 30` rép.) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **BM25 (référence)** | `aveugle` | - | - | Référence | - | - | - | N/A |
-| **BM25 (référence)** | `equipe` | - | - | Référence | - | - | - | N/A |
-| **Sémantique seul** | `aveugle` | - | - | - | - | - | - | - |
-| **Sémantique seul** | `equipe` | - | - | - | - | - | - | - |
-| **Hybride (BM25 + Sém.)** | `aveugle` | - | - | **Cible : ≥ +10 pts** | **≥ 80 %** | **≤ 10 %** | Suivi dédié | **≥ 85 % / ~0 % err. / ≥ 90 %** |
-| **Hybride (BM25 + Sém.)** | `equipe` | - | - | - | - | - | Suivi dédié | - |
+| **BM25 brut** *(référence)* | `aveugle` (`n = 45`) | `13,3 %` | `12,2 %` | Référence | - | - | - | N/A |
+| **BM25 brut** *(référence)* | `equipe` (`n = 15`) | `20,0 %` | `20,0 %` | Référence | - | - | - | N/A |
+| **TF-IDF brut** *(référence)* | `aveugle` (`n = 45`) | `13,3 %` | `13,3 %` | `0,0 pt` (`+1,1 pt` `R@5`) | - | - | - | N/A |
+| **TF-IDF brut** *(référence)* | `equipe` (`n = 15`) | `20,0 %` | `20,0 %` | `0,0 pt` (`0,0 pt` `R@5`) | - | - | - | N/A |
+| **BM25 enrichi** | `aveugle` (`n = 45`) | `15,6 %` | `13,3 %` | `+2,2 pts` (`+1,1 pt` `R@5`) | - | - | - | N/A |
+| **BM25 enrichi** | `equipe` (`n = 15`) | `20,0 %` | `22,2 %` | `0,0 pt` (`+2,2 pts` `R@5`) | - | - | - | N/A |
+| **Hybride (`BM25 0,1 + E5-large`)** | `aveugle` (`n = 45`) | `57,8 %` | `51,1 %` | `+44,4 pts` (`+38,9 pts` `R@5`) | - | - | - | N/A |
+| **Hybride (`BM25 0,1 + E5-large`)** | `equipe` (`n = 15`) | `73,3 %` | `60,0 %` | `+53,3 pts` (`+40,0 pts` `R@5`) | - | - | - | N/A |
+| **Chaîne retenue** *(Hybride + Cross-Encoder + Cascade LLM, prompt `v1.1`)* | `aveugle` (`n = 45`) | **`68,9 %`** | **`57,0 %`** | **`+55,6 pts`** `[+36,7 ; +74,4]` (`R@5` **`+44,8 pts`** `[+34,1 ; +56,4]`) | **`86,7 %`** (`13/15`, mesuré sur `hors_champ`) | **`8,9 %`** (`4/45` ; global `n = 60` : **`13,3 %`**, `8/60`) | **`83,3 %`** prudence (`5/6` : `1` clarif., `4` refus, `1` rép.) | **`0,0 %`** cit. inventée (`0/68`) ; audit manuel (`≥ 30` rép.) à faire |
+| **Chaîne retenue** *(Hybride + Cross-Encoder + Cascade LLM, prompt `v1.1`)* | `equipe` (`n = 15`) | `60,0 %` | `50,0 %` | `+40,0 pts` (`+30,0 pts` `R@5`) | *(voir ci-dessus)* | `26,7 %` (`4/15`) | *(voir ci-dessus)* | *(voir ci-dessus)* |
+
+> **Note de lecture sur le taux global de faux refus (`13,3 %`) :** le seuil pré-test de `≤ 10 %` reste inchangé. La décomposition des `8/60` refus `dans_le_champ` montre toutefois que l'indicateur principal `aveugle` respecte le seuil (`8,9 %`, `4/45`) et que seuls `4/60` (`6,7 %`) sont de vrais faux refus du filtre amont sur article trouvé dans le top-5, les `4/60` (`6,7 %`) restants étant des refus protecteurs du LLM sur des articles absents du top-15 (`0 %` de sur-refus LLM lorsque le bon article est fourni). L'analyse complète figure dans [reports/rapport_evaluation.md](../reports/rapport_evaluation.md).
