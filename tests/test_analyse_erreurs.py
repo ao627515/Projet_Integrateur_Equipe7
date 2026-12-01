@@ -8,11 +8,13 @@ from pathlib import Path
 
 import numpy as np
 
+from src.common.paths import DEFAULT_TEST_PATH
 from src.evaluation.analyse_erreurs import (
     compute_family_stability,
     compute_stage_comparison,
     compute_subgroup_scores,
     format_worst_cases_records,
+    load_evaluation_questions,
     run_error_analysis,
 )
 from src.retrieval.base import SearchResult, build_search_result
@@ -273,6 +275,25 @@ class TestAnalyseErreurs(unittest.TestCase):
         self.assertIsNone(compute_stage_comparison(report.diagnostics, candidate_k=15))
         self.assertEqual(compute_family_stability(report.diagnostics).n_paires, 1)
         self.assertGreater(len(compute_subgroup_scores(report.diagnostics)), 0)
+
+    def test_load_evaluation_questions_blocks_test_dataset_by_default(self) -> None:
+        with self.assertRaises(PermissionError):
+            load_evaluation_questions(DEFAULT_TEST_PATH)
+
+    def test_family_stability_warns_when_family_size_not_two(self) -> None:
+        items = _make_sample_items()[:2]
+        # Ajoute une 3e question dans FAM01 pour vérifier l'avertissement explicite
+        extra = dict(items[0], id="Q1_EXTRA", question="q_extra_fam")
+        s1_scores = {
+            "q_succes_conserve": {5: 0.9, 1: 0.8, 2: 0.7, 3: 0.6, 4: 0.5},
+            "q_gain_etage2": {5: 0.9, 1: 0.8, 2: 0.7, 3: 0.6, 4: 0.5},
+            "q_extra_fam": {5: 0.9, 1: 0.8, 2: 0.7, 3: 0.6, 4: 0.5},
+        }
+        ret = _StubRetriever("MonoStage_BM25", s1_scores)
+        with self.assertWarns(UserWarning) as ctx:
+            report = run_error_analysis(ret, [*items, extra], save_figure=False)
+        self.assertEqual(report.family_stability.n_paires, 0)
+        self.assertIn("FAM01", str(ctx.warning))
 
 
 if __name__ == "__main__":

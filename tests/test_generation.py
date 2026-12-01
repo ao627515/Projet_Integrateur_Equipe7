@@ -31,6 +31,7 @@ from src.generation import (
     configure_llm_file_logging,
     load_llm_config,
 )
+from src.generation.factory import has_provider_api_key
 from src.retrieval.base import QueryInput
 from src.retrieval.schemas import ArticleDTO, load_articles_dto
 
@@ -480,6 +481,55 @@ class GenerationTests(unittest.TestCase):
                     if handler not in before_handlers:
                         pkg_logger.removeHandler(handler)
                         handler.close()
+
+    def test_cascade_downgrades_invalid_citations_and_single_strategy_key_check(self) -> None:
+        articles = _sample_articles()
+        req = GenerationRequestDTO(
+            query=QueryInput(id="Q088", text="Quelle est la durée maximale de l'essai ?"),
+            articles=articles,
+            stage1_action="repondre",
+        )
+        fake_bad_cite = _FakeLLMBackend(
+            [
+                json.dumps(
+                    {
+                        "action": "repondre",
+                        "reponse": "Selon l'article 999, la durée est de 6 mois.",
+                        "articles_cites": [999],
+                        "renvoi_externe_detecte": False,
+                        "raison": "Citation inventée.",
+                    }
+                )
+            ]
+        )
+        assistant = CascadeAssistant(LLMRefusalVerifier(fake_bad_cite))
+        with self.assertLogs("src.generation", level="WARNING") as logs:
+            dec = assistant.decide(req)
+        self.assertEqual(dec.decided_by, "stage2_llm")
+        self.assertIsNotNone(dec.verification)
+        assert dec.verification is not None
+        self.assertFalse(dec.verification.citations_valides)
+        self.assertEqual(dec.final_action, "demander_clarification")
+        self.assertTrue(any("rétrogradation en demander_clarification" in msg for msg in logs.output))
+
+        cfg_single = LLMConfigDTO(
+            models=("gemini/gemini-2.5-flash", "groq/llama-3.3-70b-versatile"),
+            routing_strategy="single",
+        )
+        ok_single, msg_single = has_provider_api_key(
+            cfg_single, environ={"GROQ_API_KEY": "gsk-only-second"}
+        )
+        self.assertFalse(ok_single)
+        self.assertIn("gemini/gemini-2.5-flash", msg_single)
+
+        cfg_fallback = LLMConfigDTO(
+            models=("gemini/gemini-2.5-flash", "groq/llama-3.3-70b-versatile"),
+            routing_strategy="fallback",
+        )
+        ok_fallback, _ = has_provider_api_key(
+            cfg_fallback, environ={"GROQ_API_KEY": "gsk-only-second"}
+        )
+        self.assertTrue(ok_fallback)
 
 
 @unittest.skipUnless(

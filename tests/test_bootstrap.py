@@ -1,4 +1,4 @@
-"""Tests du bootstrap apparié par famille et des métriques de refus (J5), sur données fictives."""
+"""Tests du bootstrap apparié par famille et des métriques de refus, sur données fictives."""
 
 from __future__ import annotations
 
@@ -108,6 +108,8 @@ class TestRefus(unittest.TestCase):
         self.assertEqual((res["n_dans_le_champ"], res["n_hors_champ"], res["n_doute"]), (5, 2, 1))
         self.assertEqual(res["refus_hors_champ_pct"], 50.0)
         self.assertEqual(res["faux_refus_pct"], 20.0)
+        self.assertEqual(res["faux_refus_strict_pct"], 0.0)
+        self.assertEqual(res["clarif_dans_le_champ_pct"], 20.0)
         self.assertEqual(res["clarif_doute_pct"], 100.0)
         self.assertEqual(res["prudence_doute_pct"], 100.0)
         self.assertEqual(res["auc_roc"], 0.9)

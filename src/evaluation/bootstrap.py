@@ -1,4 +1,4 @@
-"""Chargement des résultats Test par question et bootstrap apparié par famille (J5).
+"""Chargement des résultats Test par question et bootstrap apparié par famille.
 
 Fichier d'entrée : ``reports/resultats_test_par_question.csv``, une ligne par question
 et par système. Ce module ne lit jamais ``data/processed/test.json``.

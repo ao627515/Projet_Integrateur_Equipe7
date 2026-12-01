@@ -1,6 +1,6 @@
-"""Analyse approfondie des erreurs d'évaluation (J5 — section 6).
+"""Analyse approfondie des erreurs d'évaluation.
 
-Couvre les cinq axes d'analyse sur un jeu d'évaluation (ex. ``test.json``) :
+Couvre les cinq axes d'analyse sur un jeu d'évaluation :
 1. Scores par sous-groupe (origine, renvoi_externe, registre, difficulte,
    type_question, mono_vs_multi, theme_titre).
 2. Stabilité sur les 16 paires de paraphrases (``famille_id``).
@@ -14,8 +14,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import warnings
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -33,7 +34,7 @@ from src.common.constants import (
     DEFAULT_RAPPEL_REFUSAL_THRESHOLD,
     DEFAULT_TOP_K,
 )
-from src.common.paths import FIGURES_DIR
+from src.common.paths import FIGURES_DIR, assert_not_test_dataset
 from src.retrieval.base import BaseRetriever
 from src.retrieval.evaluation import (
     CASE_6_LABELS,
@@ -181,8 +182,14 @@ class ErrorAnalysisReport:
     extra_metadata: dict[str, Any] = field(default_factory=dict)
 
 
-def load_evaluation_questions(path: Path) -> list[dict[str, Any]]:
-    """Charge un fichier JSON de questions d'évaluation (ex. ``test.json``)."""
+def load_evaluation_questions(
+    path: Path,
+    *,
+    allow_test_dataset: bool = False,
+) -> list[dict[str, Any]]:
+    """Charge un fichier JSON de questions d'évaluation (protégé contre test.json par défaut)."""
+    if not allow_test_dataset:
+        assert_not_test_dataset(path)
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, list):
         raise ValueError(f"Le fichier {path} doit contenir une liste JSON de questions.")
@@ -399,6 +406,12 @@ def compute_family_stability(
     for fam_id in sorted(by_family.keys()):
         members = sorted(by_family[fam_id], key=lambda x: x.id)
         if len(members) != 2:
+            warnings.warn(
+                f"Famille {fam_id!r} ignorée dans compute_family_stability : "
+                f"{len(members)} question(s) trouvée(s), exactement 2 attendues.",
+                UserWarning,
+                stacklevel=2,
+            )
             continue
         q1, q2 = members
         s_sum = int(q1.succes_final >= 0.5) + int(q2.succes_final >= 0.5)
@@ -736,6 +749,216 @@ def format_worst_cases_records(worst_cases: Sequence[QuestionDiagnostic]) -> lis
     return records
 
 
+def _assemble_report(
+    diagnostics: Sequence[QuestionDiagnostic],
+    *,
+    model_name: str,
+    stage1_name: str | None,
+    top_k: int,
+    candidate_k: int | None,
+    axes: Sequence[str],
+    worst_limit: int,
+    figure_path: Path | None,
+    save_figure: bool,
+    extra_metadata: Mapping[str, Any] | None = None,
+) -> ErrorAnalysisReport:
+    """Agrège les diagnostics en ``ErrorAnalysisReport`` et génère la figure si demandé."""
+    n = len(diagnostics)
+    s5_global = round(100.0 * sum(d.succes_final for d in diagnostics) / n, 1) if n else 0.0
+    r5_global = round(100.0 * sum(d.rappel_final for d in diagnostics) / n, 1) if n else 0.0
+
+    case_counts = {lbl: 0 for lbl in CASE_6_LABELS}
+    for d in diagnostics:
+        case_counts[d.case_6_final] = case_counts.get(d.case_6_final, 0) + 1
+
+    subgroups = compute_subgroup_scores(diagnostics, axes=axes)
+    fam_summary = compute_family_stability(diagnostics)
+    has_stage1 = candidate_k is not None and any(d.top_k_stage1 for d in diagnostics)
+    stage_comp = (
+        compute_stage_comparison(diagnostics, candidate_k=candidate_k)
+        if has_stage1 and candidate_k is not None
+        else None
+    )
+    worst = select_worst_cases(diagnostics, limit=worst_limit)
+
+    report = ErrorAnalysisReport(
+        model_name=model_name,
+        stage1_name=stage1_name if has_stage1 else None,
+        n_in_scope=n,
+        top_k=top_k,
+        succes5_global_pct=s5_global,
+        rappel5_global_pct=r5_global,
+        case_6_counts=case_counts,
+        diagnostics=tuple(diagnostics),
+        subgroups=tuple(subgroups),
+        family_stability=fam_summary,
+        stage_comparison=stage_comp,
+        worst_cases=tuple(worst),
+        extra_metadata=dict(extra_metadata or {}),
+    )
+
+    if save_figure:
+        saved = plot_error_analysis(report, output_path=figure_path)
+        report = ErrorAnalysisReport(
+            model_name=report.model_name,
+            stage1_name=report.stage1_name,
+            n_in_scope=report.n_in_scope,
+            top_k=report.top_k,
+            succes5_global_pct=report.succes5_global_pct,
+            rappel5_global_pct=report.rappel5_global_pct,
+            case_6_counts=report.case_6_counts,
+            diagnostics=report.diagnostics,
+            subgroups=report.subgroups,
+            family_stability=report.family_stability,
+            stage_comparison=report.stage_comparison,
+            worst_cases=report.worst_cases,
+            figure_path=saved,
+            extra_metadata=report.extra_metadata,
+        )
+
+    return report
+
+
+def collect_diagnostics_from_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    top_k: int = DEFAULT_TOP_K,
+    candidate_k: int | None = None,
+    refusal_threshold: float = DEFAULT_RAPPEL_REFUSAL_THRESHOLD,
+    acceptable_threshold: float = DEFAULT_RAPPEL_ACCEPTABLE_THRESHOLD,
+) -> tuple[list[QuestionDiagnostic], int | None]:
+    """Construit les ``QuestionDiagnostic`` depuis les lignes ``per_question`` d'un export JSON."""
+    has_stage1 = any(bool(r.get("stage1_top15_numeros")) for r in rows)
+    eff_cand_k: int | None = candidate_k
+    if has_stage1 and eff_cand_k is None:
+        max_len = max(len(r.get("stage1_top15_numeros") or ()) for r in rows)
+        eff_cand_k = max_len if max_len > 0 else 15
+
+    diagnostics: list[QuestionDiagnostic] = []
+    for row in rows:
+        if row.get("statut_champ") != "dans_le_champ" or row.get("article_principal") is None:
+            continue
+
+        ap = int(row["article_principal"])
+        comps = tuple(int(c) for c in (row.get("articles_complementaires") or ()))
+        top_final = tuple(int(n) for n in (row.get("top5_numeros") or ())[:top_k])
+        scores_final = [float(s) for s in (row.get("top5_scores") or ())]
+        s1_val = scores_final[0] if scores_final else 0.0
+        delta_12 = (scores_final[0] - scores_final[1]) if len(scores_final) >= 2 else 0.0
+
+        row_for_scoring = {"article_principal": ap, "articles_complementaires": list(comps)}
+        s_final, r_final = score_question_top_k(row_for_scoring, top_final)
+        case_final = str(
+            row.get("case_6")
+            or classify_case_6(
+                s_final,
+                r_final,
+                refusal_threshold=refusal_threshold,
+                acceptable_threshold=acceptable_threshold,
+            )
+        )
+        rank_final = top_final.index(ap) + 1 if ap in top_final else None
+
+        top_s1: tuple[int, ...] = ()
+        s_s1: float | None = None
+        r_s1: float | None = None
+        rank_s1: int | None = None
+        in_cand: bool | None = None
+        stage_cat = "single_stage"
+
+        raw_s1 = [int(n) for n in (row.get("stage1_top15_numeros") or ())]
+        if raw_s1 and eff_cand_k is not None:
+            top_s1 = tuple(raw_s1[:top_k])
+            cand_s1 = set(raw_s1[:eff_cand_k])
+            s_s1, r_s1 = score_question_top_k(row_for_scoring, top_s1)
+            rank_s1 = raw_s1.index(ap) + 1 if ap in raw_s1 else None
+            in_cand = ap in cand_s1
+            stage_cat = _classify_stage_error(s_s1, s_final, in_cand)
+
+        diagnostics.append(
+            QuestionDiagnostic(
+                id=str(row["id"]),
+                question=str(row.get("question") or row["id"]),
+                origine=str(row.get("origine") or "inconnu"),
+                renvoi_externe=str(row.get("renvoi_externe") or "na"),
+                registre=str(row.get("registre") or "non_renseigne"),
+                difficulte=str(row.get("difficulte") or "non_renseigne"),
+                type_question=str(row.get("type_question") or "non_renseigne"),
+                theme_titre=str(row.get("theme_titre") or "non_renseigne"),
+                famille_id=row.get("famille_id") or None,
+                article_principal=ap,
+                articles_complementaires=comps,
+                top_k_final=top_final,
+                succes_final=s_final,
+                rappel_final=r_final,
+                case_6_final=case_final,
+                s1_final=s1_val,
+                delta_12_final=delta_12,
+                top_k_stage1=top_s1,
+                succes_stage1=s_s1,
+                rappel_stage1=r_s1,
+                rank_ap_stage1=rank_s1,
+                rank_ap_final=rank_final,
+                in_stage1_candidates=in_cand,
+                stage_error_category=stage_cat,
+            )
+        )
+
+    return diagnostics, eff_cand_k
+
+
+def run_error_analysis_from_json(
+    results_json_path: Path,
+    *,
+    model_name: str | None = None,
+    top_k: int = DEFAULT_TOP_K,
+    candidate_k: int | None = None,
+    axes: Sequence[str] = DEFAULT_SUBGROUP_AXES,
+    worst_limit: int = 15,
+    figure_path: Path | None = None,
+    save_figure: bool = True,
+    refusal_threshold: float = DEFAULT_RAPPEL_REFUSAL_THRESHOLD,
+    acceptable_threshold: float = DEFAULT_RAPPEL_ACCEPTABLE_THRESHOLD,
+) -> ErrorAnalysisReport:
+    """Exécute l'analyse d'erreurs directement depuis ``resultats_bruts_test.json`` sans ré-inférence."""
+    payload = json.loads(Path(results_json_path).read_text(encoding="utf-8"))
+    models = payload.get("models")
+    if not isinstance(models, Mapping) or not models:
+        raise ValueError(f"Format JSON invalide ou champ 'models' vide dans {results_json_path}.")
+
+    chosen_name = model_name or payload.get("metadata", {}).get("selected_model_label")
+    if not chosen_name or chosen_name not in models:
+        selected_keys = [k for k, v in models.items() if isinstance(v, Mapping) and v.get("is_selected")]
+        if chosen_name is None and selected_keys:
+            chosen_name = selected_keys[0]
+        elif chosen_name is None:
+            chosen_name = next(iter(models))
+        else:
+            raise ValueError(f"Modèle {chosen_name!r} introuvable dans {results_json_path}.")
+
+    block = models[chosen_name]
+    rows = block.get("per_question", [])
+    diagnostics, eff_cand_k = collect_diagnostics_from_rows(
+        rows,
+        top_k=top_k,
+        candidate_k=candidate_k,
+        refusal_threshold=refusal_threshold,
+        acceptable_threshold=acceptable_threshold,
+    )
+    return _assemble_report(
+        diagnostics,
+        model_name=str(chosen_name),
+        stage1_name=f"Hybride 1er étage (top-{eff_cand_k})" if eff_cand_k else None,
+        top_k=top_k,
+        candidate_k=eff_cand_k,
+        axes=axes,
+        worst_limit=worst_limit,
+        figure_path=figure_path,
+        save_figure=save_figure,
+        extra_metadata={"source_json": str(results_json_path)},
+    )
+
+
 def run_error_analysis(
     retriever: BaseRetriever,
     items: Sequence[Any],
@@ -760,58 +983,17 @@ def run_error_analysis(
         refusal_threshold=refusal_threshold,
         acceptable_threshold=acceptable_threshold,
     )
-
-    n = len(diagnostics)
-    s5_global = round(100.0 * sum(d.succes_final for d in diagnostics) / n, 1) if n else 0.0
-    r5_global = round(100.0 * sum(d.rappel_final for d in diagnostics) / n, 1) if n else 0.0
-
-    case_counts = {lbl: 0 for lbl in CASE_6_LABELS}
-    for d in diagnostics:
-        case_counts[d.case_6_final] = case_counts.get(d.case_6_final, 0) + 1
-
-    subgroups = compute_subgroup_scores(diagnostics, axes=axes)
-    fam_summary = compute_family_stability(diagnostics)
-    stage_comp = (
-        compute_stage_comparison(diagnostics, candidate_k=eff_cand_k)
-        if s1_ret is not None and eff_cand_k is not None
-        else None
-    )
-    worst = select_worst_cases(diagnostics, limit=worst_limit)
-
-    report = ErrorAnalysisReport(
+    return _assemble_report(
+        diagnostics,
         model_name=str(getattr(retriever, "name", type(retriever).__name__)),
         stage1_name=str(getattr(s1_ret, "name", type(s1_ret).__name__)) if s1_ret else None,
-        n_in_scope=n,
         top_k=top_k,
-        succes5_global_pct=s5_global,
-        rappel5_global_pct=r5_global,
-        case_6_counts=case_counts,
-        diagnostics=tuple(diagnostics),
-        subgroups=tuple(subgroups),
-        family_stability=fam_summary,
-        stage_comparison=stage_comp,
-        worst_cases=tuple(worst),
+        candidate_k=eff_cand_k,
+        axes=axes,
+        worst_limit=worst_limit,
+        figure_path=figure_path,
+        save_figure=save_figure,
     )
-
-    if save_figure:
-        saved = plot_error_analysis(report, output_path=figure_path)
-        report = ErrorAnalysisReport(
-            model_name=report.model_name,
-            stage1_name=report.stage1_name,
-            n_in_scope=report.n_in_scope,
-            top_k=report.top_k,
-            succes5_global_pct=report.succes5_global_pct,
-            rappel5_global_pct=report.rappel5_global_pct,
-            case_6_counts=report.case_6_counts,
-            diagnostics=report.diagnostics,
-            subgroups=report.subgroups,
-            family_stability=report.family_stability,
-            stage_comparison=report.stage_comparison,
-            worst_cases=report.worst_cases,
-            figure_path=saved,
-        )
-
-    return report
 
 
 def _build_cli_retriever(mode: str, candidate_k: int) -> BaseRetriever:
@@ -828,10 +1010,20 @@ def _build_cli_retriever(mode: str, candidate_k: int) -> BaseRetriever:
     if mode == "bm25":
         return BM25Retriever("BM25 enrichi", rep_config=enriched_cfg)
 
+    if mode == "reranker":
+        from src.retrieval.selected_pipeline import (
+            SelectedRetrievalConfig,
+            build_selected_retrieval_pipeline,
+        )
+
+        pipeline = build_selected_retrieval_pipeline(
+            SelectedRetrievalConfig(candidate_k=candidate_k)
+        )
+        return pipeline.rerank_retriever
+
     from src.retrieval.catalog import build_semantic_retriever
     from src.retrieval.fusion import WeightedMinMaxFusion
     from src.retrieval.hybrid import HybridRetriever
-    from src.retrieval.reranker import RerankRetriever
 
     sem_ret = build_semantic_retriever()
     hybrid = HybridRetriever(
@@ -844,20 +1036,44 @@ def _build_cli_retriever(mode: str, candidate_k: int) -> BaseRetriever:
         weights=[0.1, 0.9],
         confidence_retriever_idx=1,
     )
-    if mode == "hybrid":
-        return hybrid
-    return RerankRetriever(
-        name="Hybride + Cross-Encoder",
-        base_retriever=hybrid,
-        candidate_k=candidate_k,
-    )
+    return hybrid
+
+
+def _format_plain_table(
+    records: Sequence[Any],
+    columns: Sequence[str] | None = None,
+) -> str:
+    """Formate une table alignée en texte brut sans dépendance à pandas."""
+    rows: list[dict[str, Any]] = []
+    for rec in records:
+        if isinstance(rec, Mapping):
+            rows.append(dict(rec))
+        elif is_dataclass(rec):
+            rows.append(asdict(rec))
+        else:
+            rows.append(dict(vars(rec)))
+    if not rows:
+        return ""
+    cols = list(columns) if columns is not None else list(rows[0].keys())
+    str_rows = [
+        ["" if row.get(col) is None else str(row.get(col)) for col in cols]
+        for row in rows
+    ]
+    widths = [
+        max(len(col), *(len(r[idx]) for r in str_rows))
+        for idx, col in enumerate(cols)
+    ]
+    header = "  ".join(col.ljust(widths[idx]) for idx, col in enumerate(cols))
+    body = [
+        "  ".join(val.ljust(widths[idx]) for idx, val in enumerate(r))
+        for r in str_rows
+    ]
+    return "\n".join([header, *body])
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Point d'entrée CLI pour exécuter l'analyse d'erreurs et observer les graphiques."""
     import argparse
-
-    import pandas as pd
 
     from src.common.paths import DEFAULT_CORPUS_PATH, DEFAULT_TEST_PATH, DEFAULT_VALIDATION_PATH
     from src.retrieval.schemas import load_articles_dto
@@ -869,7 +1085,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--dataset",
         choices=("validation", "test"),
         default="validation",
-        help="Jeu à analyser (défaut: validation ; utiliser test uniquement au J5).",
+        help="Jeu à analyser (défaut: validation ; test exige --allow-test-dataset).",
+    )
+    parser.add_argument(
+        "--allow-test-dataset",
+        action="store_true",
+        help="Autorise explicitement la lecture de test.json lors de l'évaluation finale.",
     )
     parser.add_argument(
         "--mode",
@@ -892,7 +1113,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     out_fig = args.output or (FIGURES_DIR / f"fig_analyse_erreurs_{args.dataset}_{args.mode}.png")
 
     articles = load_articles_dto(DEFAULT_CORPUS_PATH)
-    items = load_evaluation_questions(data_path)
+    items = load_evaluation_questions(data_path, allow_test_dataset=args.allow_test_dataset)
     retriever = _build_cli_retriever(args.mode, candidate_k=args.candidate_k)
     retriever.index(articles)
 
@@ -914,11 +1135,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"Matrice 6 cas       : {report.case_6_counts}")
 
     print("\n--- 1. Scores par sous-groupe ---")
-    df_sub = pd.DataFrame(report.subgroups)
     cols = ["axe", "modalite", "n", "succes5_pct", "rappel5_pct", "echec_franc_pct"]
     if report.stage_comparison is not None:
         cols.extend(["succes5_stage1_pct", "gain_succes5_pts"])
-    print(df_sub[cols].to_string(index=False))
+    print(_format_plain_table(report.subgroups, cols))
 
     print("\n--- 2. Stabilité sur les paires FAM ---")
     fam = report.family_stability
@@ -928,7 +1148,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             f"Instables (1/2)={fam.n_instable} | Stables échec (0/2)={fam.n_stable_echec} | "
             f"Jaccard top-5={fam.jaccard_top5_moyen:.3f} | Accord rang 1={fam.taux_accord_rang1_pct:.1f}%"
         )
-        print(pd.DataFrame(fam.paires).to_string(index=False))
+        print(_format_plain_table(fam.paires))
     else:
         print("Aucune paire FAM dans ce jeu (les 16 paires FAM sont dans test.json).")
 
@@ -947,12 +1167,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
 
     print(f"\n--- 4. Top {len(report.worst_cases)} pires cas ---")
-    df_worst = pd.DataFrame(format_worst_cases_records(report.worst_cases))
-    if not df_worst.empty:
+    worst_records = format_worst_cases_records(report.worst_cases)
+    if worst_records:
         print(
-            df_worst[
-                ["id", "cas_6", "origine", "registre", "article_principal", "top5_final", "diagnostic_etage"]
-            ].to_string(index=False)
+            _format_plain_table(
+                worst_records,
+                ["id", "cas_6", "origine", "registre", "article_principal", "top5_final", "diagnostic_etage"],
+            )
         )
 
     print(f"\nGraphique enregistré dans : {report.figure_path}")
@@ -969,6 +1190,7 @@ __all__ = [
     "QuestionDiagnostic",
     "StageComparisonSummary",
     "SubgroupRow",
+    "collect_diagnostics_from_rows",
     "collect_question_diagnostics",
     "compute_family_stability",
     "compute_stage_comparison",
@@ -978,6 +1200,7 @@ __all__ = [
     "main",
     "plot_error_analysis",
     "run_error_analysis",
+    "run_error_analysis_from_json",
     "select_worst_cases",
 ]
 

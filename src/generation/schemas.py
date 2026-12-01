@@ -25,6 +25,9 @@ class LLMConfigDTO(BaseModel):
     temperature: float = Field(default=0.0, ge=0.0, le=0.2)
     timeout_s: float = Field(default=15.0, gt=0.0)
     max_tokens: int = Field(default=600, ge=64, le=4096)
+    call_delay_s: float = Field(default=0.0, ge=0.0, le=60.0)
+    max_retries_429: int = Field(default=0, ge=0, le=5)
+    retry_backoff_s: float = Field(default=2.0, ge=0.0, le=30.0)
     reasoning_effort: ReasoningEffortType | None = None
     api_key: SecretStr | None = None
     api_base: str | None = None

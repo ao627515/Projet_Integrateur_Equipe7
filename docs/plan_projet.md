@@ -48,17 +48,17 @@ Un rôle définit une responsabilité principale sans cloisonnement : chaque con
 
 ---
 
-## 4. Planning (19/11 au 22/12/2026), tâches bloquantes et marges
+## 4. Planning (19/11 au 12/12/2026), tâches bloquantes et marges
 
-### 4.1 Feuille de route semaine par semaine
+### 4.1 Feuille de route et jalons (2 jalons à rendre après chaque séance)
 
-| Période | Phase | Objectifs du cycle | Étape et échéance |
+| Séance et échéance | Phase | Objectifs du cycle | Jalons / Livrables (2 par séance) |
 | :--- | :--- | :--- | :--- |
-| **19/11 au 24/11/2026** | Organisation, compréhension et préparation des données | Plan de projet, dépôt Git public structuré, Kanban et ≥ 1 PR relue par contributeur ; extraction OCR locale des 2 PDF officiels (`1..441` dans `data/processed/code_travail_2026_articles_verifies.json` et `.csv`), exploration du corpus ; consignes d'étiquetage, constitution du jeu de **270 questions** (`200+50+20 doute`, `206 aveugle / 64 equipe`) et calendrier de relecture juridique. | **Phase 1 : Architecture et données** *(24/11/2026)* |
-| **26/11 au 01/12/2026** | Préparation, modélisation initiale et évaluation | Découpage unique stratifié groupé par `famille_id` 70/30 (`Validation` 189 / `Test` 81 sur `strate × origine`, `random_state=42`, gelé après validation juriste à 100 %, `Test` verrouillé) ; baseline **BM25** et tranche verticale complète ; mise en place du protocole d'évaluation sur `Validation` (`Succès@5`, `Rappel@5`, matrice 6 cas, séparation `aveugle` vs `equipe`, bootstrap apparié 95 %, calibration `τ_score`/`τ_haut`/`τ_marge`, audit manuel du prompt système sur `Validation`). | **Phase 2 : Baseline et évaluation** *(01/12/2026)* |
-| **03/12 au 08/12/2026** | Modélisation itérative et déploiement | Embeddings et **hybride (BM25 + sémantique)** réglés sur `Validation`, puis évaluation finale unique sur `Test` verrouillé (≥ +10 pts vs BM25 sans régression `Rappel@5`, refus sur similarité cosinus : ≥ 80 % hors champ, ≤ 10 % faux refus ; audit manuel de **≥ 30 réponses** stratifiées dont ≥ 5 renvois externes) ; application web légère (PC et smartphone), mode dégradé local sans LLM ; **essai utilisateurs** (≥ 10 testeurs, 3 questions, chronométrage outil vs PDF). | **Phase 3 : Modèle hybride et prototype** *(08/12/2026)* |
-| **10/12 au 15/12/2026** | Évaluation finale et documentation | Bilan du critère métier, documentation finale, audit de reproductibilité (`uv sync`, tests verts) et audit éthique. | **Phase 4 : Documentation finale** *(15/12/2026)* |
-| **16/12 au 22/12/2026** | Clôture | Démonstration en direct du produit par les 3 contributeurs. | **Démonstration produit** |
+| **Séance du 19/11/2026 → 24/11/2026** | Organisation, compréhension et préparation des données | Plan de projet, dépôt Git public structuré, Kanban et ≥ 1 PR relue par contributeur ; extraction OCR locale des 2 PDF officiels (`1..441` dans `data/processed/code_travail_2026_articles_verifies.json` et `.csv`), exploration du corpus ; consignes d'étiquetage, constitution du jeu de **270 questions** (`200+50+20 doute`, `206 aveugle / 64 equipe`) et calendrier de relecture juridique. | **Jalons J2 et J3** *(rendus le 24/11/2026)* |
+| **Séance du 26/11/2026 → 30/11 et 01/12/2026** | Modélisation comparative, calibration du refus et évaluation finale | Découpage unique stratifié groupé par `famille_id` 70/30 (`Validation` 189 / `Test` 81 sur `strate × origine`, `random_state=42`, gelé après validation juriste à 100 %, `Test` verrouillé) ; baseline **BM25**, modèles sémantiques, **hybride** et **Cross-Encoder** sur `Validation` ; calibration du refus + vérificateur LLM (`src/generation/`), passage unique sur `Test`, bootstrap apparié 95 %, analyse d'erreurs et audit manuel de **≥ 30 réponses** stratifiées. | **Jalon J4** *(rendu le dimanche 30/11/2026)* et **Jalon J5** *(à rendre le 01/12/2026)* |
+| **Séance du 02/12/2026 → après le 02/12/2026** | Prototype, essai utilisateurs et finalisation technique | Application web légère (PC et smartphone), mode dégradé local sans LLM, finalisation technique et **essai utilisateurs** (≥ 10 testeurs, 3 questions, chronométrage outil vs PDF). | **Jalons J6 et J7** *(2 jalons restants après la séance du 02/12/2026)* |
+| **Séance du vendredi 04/12/2026 → avant le 12/12/2026** | Rédaction, audit final et préparation de la soutenance | Bilan du critère métier, audit de reproductibilité (`uv sync`, tests verts), audit éthique, rédaction du rapport final et préparation du support de soutenance. | **Rapport final + Support de présentation** *(2 livrables après la séance du 04/12/2026)* |
+| **Samedi 12/12/2026** | Clôture | Présentation finale et démonstration en direct du produit par les 3 contributeurs. | **Présentation finale (12/12/2026)** |
 
 ### 4.2 Tâches bloquantes (priorité haute)
 

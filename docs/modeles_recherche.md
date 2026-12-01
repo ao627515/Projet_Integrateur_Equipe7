@@ -59,7 +59,7 @@ $$\text{score}(Q, d) = \sum_{q_i \in Q} \text{IDF}(q_i) \cdot \frac{f(q_i, d)\cd
 | **`Modele 1 : BM25 enrichi`** | `titre+chapitre+section+texte`, stopwords FR retirés, `SnowballStemmer`, nombres normalisés (`k1=1.5, b=0.75`) | Démontre l'apport direct du prétraitement sans fuite : **`+16,5` points** sur `Succès@5 aveugle` et seulement `0,7 %` de couverture insuffisante. Indispensable dès que la requête contient un terme juridique ou numérique exact (*art.*, *48*, *SMIG*, *CDI*). | `29,8 % (± 9,1)` | `30,1 % (± 5,9)` |
 | **`Reglage OOF : BM25 enrichi`** | Grille 20 comb. (`k1 ∈ [0.9..2.1]`, `b ∈ [0.4..0.9]`), sélection hors-pli (`dominant=k1=1.8, b=0.6`) | Vérifie automatiquement si le réglage de `(k1, b)` débloque un gain. Résultat négatif (`29,1 %` vs `30,1 %`), prouvant que le plafond lexical ne vient pas des hyperparamètres BM25 mais de l'écart sémantique. | `28,8 % (± 8,9)` | `29,1 % (± 6,0)` |
 
-**Limite pour la détection du hors champ :** le score BM25 n'est pas borné (`[0, +∞[`) et augmente mécaniquement avec le nombre de mots de la question. Il sépare mal une longue question hors champ d'une question légitime (`20,0 %` à `22,9 %` de refus hors champ OOF).
+**Limite pour la détection du hors champ :** le score BM25 n'est pas borné (`[0, +∞[`) et augmente mécaniquement avec le nombre de mots de la question. Il sépare mal une longue question hors champ d'une question légitime (`5,7 %` à `20,0 %` de refus hors champ OOF en lexical pur).
 
 ---
 

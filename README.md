@@ -24,12 +24,12 @@ Projet_Integrateur_Equipe7/
 │   ├── overrides_articles.json # Correctifs vérifiés sur images de pages PDF
 │   └── processed/            # Corpus structuré (441 articles CSV/JSON), jeu d'évaluation et splits validation/test
 ├── scripts/                  # Scripts CLI : OCR (extract_code_pdf_ocr.py), QA/split (qa_and_split_dataset.py) et recherche (run_retrieval_experiments.py)
-├── notebooks/                # Exploration , baseline BM25 , comparaisons
-├── src/                      # Code Python réutilisable (ingestion, retrieval, generation, evaluation, app)
+├── notebooks/                # Exploration (01), modélisation (02) et évaluation finale (03)
+├── src/                      # Code Python réutilisable (common, ingestion, retrieval, generation, evaluation)
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (test_corpus_quality.py, test_retrieval.py, test_generation.py : 21 tests hors ligne)
+└── tests/                    # Tests automatisés (48 tests hors ligne + 1 test LLM opt-in : corpus, retrieval, generation, bootstrap, erreurs, évaluation)
 ```
 
 ## Documentation clé
@@ -42,6 +42,7 @@ Projet_Integrateur_Equipe7/
 - [notebooks/02_modelisation.ipynb](notebooks/02_modelisation.ipynb) et [reports/journal_experiences.csv](reports/journal_experiences.csv) : comparaison complète sur `validation.json` (TF-IDF, BM25, 3 modèles d'embeddings, hybrides, Cross-Encoder, réglage hors-pli et ablation du refus).
 - [docs/modeles_recherche.md](docs/modeles_recherche.md) : fiche détaillée de tous les modèles évalués (fonctionnement, pertinence sur le corpus et résultats comparés).
 - [docs/guide_llm.md](docs/guide_llm.md) : configuration `.env` multi-clés et multi-modèles (`LiteLLM`), contrat `LLMBackend`, DTO et ajout/retrait de fournisseurs.
+- [notebooks/03_evaluation_test.ipynb](notebooks/03_evaluation_test.ipynb) et `src/evaluation/` : passage unique verrouillé sur `test.json`, bootstrap apparié 95 %, métriques de refus (`resume_refus`) et analyse d'erreurs.
 
 ## Sources et licences des données
 
@@ -133,7 +134,7 @@ uv run python scripts/run_retrieval_experiments.py --device cpu
 ### 4. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (21 tests hors ligne, 1 test LLM réel ignoré par défaut) :
+# Exécution complète (48 tests hors ligne, 1 test LLM réel ignoré par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 

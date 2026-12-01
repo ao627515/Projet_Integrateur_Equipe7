@@ -94,9 +94,17 @@ class CascadeAssistant:
 
         try:
             verif, completion = self.verifier.verify(request)
+            final_action = verif.action
+            if verif.action == "repondre" and not verif.citations_valides:
+                logger.warning(
+                    "Réponse bloquée pour %s (citation hors extraits %s) : rétrogradation en demander_clarification.",
+                    request.query.id,
+                    verif.articles_cites,
+                )
+                final_action = "demander_clarification"
             decision = CascadeDecisionDTO(
                 question_id=request.query.id,
-                final_action=verif.action,
+                final_action=final_action,
                 decided_by="stage2_llm",
                 articles_retournes=art_nums,
                 verification=verif,

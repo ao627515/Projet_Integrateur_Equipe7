@@ -67,6 +67,13 @@ def _format_safe_error(model_id: str, exc: Exception, secret: str | None = None)
     return f"{prefix} - {snippet}" if snippet else prefix
 
 
+def _is_rate_limit_error(exc: Exception, status_code: int | None) -> bool:
+    if status_code == 429:
+        return True
+    msg = str(exc).lower()
+    return "429" in msg or "rate limit" in msg or "too many requests" in msg
+
+
 class LiteLLMBackend:
     """Implémentation de LLMBackend adossée à LiteLLM avec routage single, fallback ou round_robin."""
 
@@ -76,9 +83,11 @@ class LiteLLMBackend:
         completion_fn: Callable[..., Any] | None = None,
         *,
         log_file: Path | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self._config = config
         self._completion_fn = completion_fn
+        self._sleep_fn = sleep_fn
         self._rr_index = 0
         if log_file is not None:
             configure_llm_file_logging(log_file)
@@ -155,45 +164,56 @@ class LiteLLMBackend:
             if response_format is not None:
                 kwargs["response_format"] = response_format
 
-            t0 = time.perf_counter()
-            try:
-                resp = fn(**kwargs)
-                latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-                content = _extract_choice_content(resp)
-                prompt_tok, comp_tok = _extract_usage(resp)
-                attempts.append(
-                    LLMAttemptDTO(model=model_id, success=True, latency_ms=latency_ms)
-                )
-                if len(attempts) > 1:
-                    logger.info(
-                        "Bascule LLM réussie sur %s après %d échec(s).",
-                        model_id,
-                        len(attempts) - 1,
+            max_attempts = 1 + max(0, int(self._config.max_retries_429))
+            for retry_idx in range(max_attempts):
+                t0 = time.perf_counter()
+                try:
+                    resp = fn(**kwargs)
+                    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                    content = _extract_choice_content(resp)
+                    prompt_tok, comp_tok = _extract_usage(resp)
+                    attempts.append(
+                        LLMAttemptDTO(model=model_id, success=True, latency_ms=latency_ms)
                     )
-                return LLMCompletionDTO(
-                    content=content,
-                    model_used=model_id,
-                    latency_ms=latency_ms,
-                    prompt_tokens=prompt_tok,
-                    completion_tokens=comp_tok,
-                    attempts=tuple(attempts),
-                )
-            except Exception as exc:
-                latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-                status_code, snippet = _sanitize_error_snippet(exc, secret=secret)
-                formatted = _format_safe_error(model_id, exc, secret=secret)
-                errors.append(formatted)
-                attempts.append(
-                    LLMAttemptDTO(
-                        model=model_id,
-                        success=False,
+                    if len(attempts) > 1:
+                        logger.info(
+                            "Bascule LLM réussie sur %s après %d échec(s).",
+                            model_id,
+                            len(attempts) - 1,
+                        )
+                    return LLMCompletionDTO(
+                        content=content,
+                        model_used=model_id,
                         latency_ms=latency_ms,
-                        error_type=type(exc).__name__,
-                        status_code=status_code,
-                        error_message=snippet or None,
+                        prompt_tokens=prompt_tok,
+                        completion_tokens=comp_tok,
+                        attempts=tuple(attempts),
                     )
-                )
-                logger.warning("Échec appel LLM (%s, %.1f ms)", formatted, latency_ms)
+                except Exception as exc:
+                    latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                    status_code, snippet = _sanitize_error_snippet(exc, secret=secret)
+                    formatted = _format_safe_error(model_id, exc, secret=secret)
+                    errors.append(formatted)
+                    attempts.append(
+                        LLMAttemptDTO(
+                            model=model_id,
+                            success=False,
+                            latency_ms=latency_ms,
+                            error_type=type(exc).__name__,
+                            status_code=status_code,
+                            error_message=snippet or None,
+                        )
+                    )
+                    logger.warning("Échec appel LLM (%s, %.1f ms)", formatted, latency_ms)
+                    if (
+                        retry_idx + 1 < max_attempts
+                        and _is_rate_limit_error(exc, status_code)
+                    ):
+                        wait_s = float(self._config.retry_backoff_s) * (2**retry_idx)
+                        if wait_s > 0.0:
+                            self._sleep_fn(wait_s)
+                        continue
+                    break
 
         full_error = (
             f"Échec de tous les modèles LLM ({self._config.routing_strategy}) : "
