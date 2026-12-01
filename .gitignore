@@ -50,3 +50,6 @@ Thumbs.db
 ~*.docx
 ~*.pdf
 .ipynb_checkpoints/
+
+reports/stage2_validation_cache.jsonl
+reports/test_stage2_cache.jsonl

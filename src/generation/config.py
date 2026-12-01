@@ -76,6 +76,9 @@ def load_llm_config(
     temperature = float(env_map.get("LLM_TEMPERATURE", "0.0") or "0.0")
     timeout_s = float(env_map.get("LLM_TIMEOUT_S", "15.0") or "15.0")
     max_tokens = int(env_map.get("LLM_MAX_TOKENS", "600") or "600")
+    call_delay_s = float(env_map.get("LLM_CALL_DELAY_S", "0.0") or "0.0")
+    max_retries_429 = int(env_map.get("LLM_MAX_RETRIES_429", "0") or "0")
+    retry_backoff_s = float(env_map.get("LLM_RETRY_BACKOFF_S", "2.0") or "2.0")
     raw_effort = (
         reasoning_effort
         if reasoning_effort is not None
@@ -89,6 +92,9 @@ def load_llm_config(
         temperature=temperature,
         timeout_s=timeout_s,
         max_tokens=max_tokens,
+        call_delay_s=call_delay_s,
+        max_retries_429=max_retries_429,
+        retry_backoff_s=retry_backoff_s,
         reasoning_effort=resolved_effort,
         api_key=api_key,
         api_base=raw_base,

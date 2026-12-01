@@ -4,6 +4,11 @@ from src.generation.audit import JsonlLLMAuditLogger, configure_llm_file_logging
 from src.generation.base import LLMAuditLogger, LLMBackend, LLMBackendError
 from src.generation.cascade import CascadeAssistant
 from src.generation.config import load_llm_config
+from src.generation.factory import (
+    CascadeInitResult,
+    has_provider_api_key,
+    try_build_cascade_assistant,
+)
 from src.generation.litellm_backend import LiteLLMBackend
 from src.generation.prompts import (
     SYSTEM_PROMPT,
@@ -29,6 +34,7 @@ __all__ = [
     "ActionType",
     "CascadeAssistant",
     "CascadeDecisionDTO",
+    "CascadeInitResult",
     "DecisionSourceType",
     "GenerationRequestDTO",
     "GroundedVerificationDTO",
@@ -48,5 +54,7 @@ __all__ = [
     "SYSTEM_PROMPT_VERSION",
     "build_verification_user_prompt",
     "configure_llm_file_logging",
+    "has_provider_api_key",
     "load_llm_config",
+    "try_build_cascade_assistant",
 ]
