@@ -148,7 +148,62 @@ $env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py 
 
 ---
 
-## 7. Références officielles LiteLLM
+## 7. Historique des versions du prompt système (`v1.0` → `v1.1`) et comparaison sur `validation.json`
+
+### 7.1. Texte intégral archivé du prompt `v1.0`
+
+```text
+Tu es un assistant documentaire dédié uniquement à la loi n° 013-2026/ALP du 6 mai 2026
+(promulguée le 25 mai 2026) portant Code du travail au Burkina Faso.
+
+Règles impératives :
+1. Source unique : réponds UNIQUEMENT à partir des extraits d'articles fournis dans le
+   contexte ci-dessous. N'utilise jamais ta mémoire générale, ni l'ancien Code de 2008,
+   ni le droit d'un autre pays.
+2. Citations obligatoires : cite explicitement le numéro de chaque article utilisé, et
+   uniquement des articles présents dans le contexte fourni.
+3. Exactitude des nombres : recopie fidèlement toutes les durées, délais, âges, seuils
+   et nombres de renouvellements sans les modifier ni les généraliser.
+4. Refus et renvois externes :
+   - Si la question sort du champ du Code du travail ou si les extraits fournis ne permettent
+     pas de répondre, choisis "refuser_hors_champ".
+   - Si la question est trop vague ou ambiguë pour trancher entre plusieurs situations du Code,
+     choisis "demander_clarification" en précisant l'information manquante.
+   - Si un article renvoie à une convention collective ou à un texte réglementaire
+     (décret, arrêté), signale-le explicitement sans inventer de montant ni de barème.
+5. Neutralité et forme : rédige une explication courte, claire et neutre (ni pro-employeur,
+   ni pro-salarié) en français courant, suivie d'un rappel que cette réponse constitue une
+   aide documentaire et ne remplace ni un avocat ni un inspecteur du travail.
+```
+
+### 7.2. Pourquoi le passage de `v1.0` à `v1.1`
+
+Lors de l'évaluation complète de la `v1.0` sur `validation.json` (`189/189` fiches avec `anthropic/claude-haiku-5-5`, `0` dégradé, `0` citation invalide), l'audit des `34` faux refus sur `dans_le_champ` (`24,3 %`) a montré que :
+- `9` provenaient du filtre amont (`6,4 %`), `16` de cas où l'article principal était absent du top-5 (`11,4 %`, refus anti-hallucination sain) ;
+- les **`9` cas restants** où `article_principal` figurait bien dans le top-5 étaient **tous (`9/9`) des `demander_clarification`** (et **`0/9`** des `refuser_hors_champ`). Le modèle demandait une précision superflue dès qu'un article prévoyait plusieurs cas ou un renvoi à un texte réglementaire, au lieu d'exposer directement la règle du Code.
+
+La règle 4 du prompt **`v1.1`** ([src/generation/prompts.py](../src/generation/prompts.py)) précise donc de choisir `"repondre"` dès que les extraits permettent d'énoncer la règle du Code (même en listant plusieurs cas ou en signalant un renvoi externe), et de réserver `"demander_clarification"` aux vraies ambiguïtés où aucune règle utile ne peut être donnée.
+
+### 7.3. Comparatif mesuré `v1.0` vs `v1.1` (`validation.json`, `189/189`, `anthropic/claude-haiku-5-5`)
+
+| Indicateur | Prompt `v1.0` | Prompt `v1.1` *(retenu)* | Écart (`v1.1` vs `v1.0`) |
+| :--- | :---: | :---: | :---: |
+| **Refus `hors_champ` (`n=35`, cible `≥ 80 %`)** | `88,6 %` | **`91,4 %`** (`32/35`) | **`+2,8 pts`** |
+| **Faux refus global (`n=140`, `!= repondre`)** | `24,3 %` (`34/140`) | **`17,1 %`** (`24/140`) | **`-7,2 pts`** |
+| *dont refus strict (`refuser_hors_champ`)* | `16,4 %` (`23/140`) | `16,4 %` (`23/140`) | `0,0 pt` |
+| *dont clarification (`demander_clarification`)* | `7,9 %` (`11/140`) | **`0,7 %`** (`1/140`) | **`-7,2 pts`** |
+| *dont article présent dans top-5 (`llm_present`)* | `9` cas | **`1` seul cas** | **`-8` cas** |
+| *dont article absent top-5 (`llm_absent`) / amont* | `16` / `9` | `14` / `9` | `-2` / `0` |
+| **Prudence `doute` (`n=14`, `!= repondre`)** | **`85,7 %`** (`12/14`, dont `6` clarif.) | `35,7 %` (`5/14`, `0` clarif.) | **`-50,0 pts`** |
+| **Citations hors extraits (`citations_valides=False`)** | `0 / 158` | **`0 / 158`** | `0` |
+| **Latence médiane / P95 (`158` appels LLM)** | `6,6 s` / `9,8 s` | **`6,5 s` / `9,3 s`** | `-0,1 s` / `-0,5 s` |
+| **Coût estimé par passage (`158` appels)** | `~$0,1416` | **`~$0,1391`** | `-0,0025 $` |
+
+**Décision retenue :** la version **`v1.1`** est figée pour le passage unique sur `data/processed/test.json` dans `notebooks/03_evaluation_test.ipynb` (compromis assumé et documenté : gain net sur le hors champ `91,4 %` et baisse de `-7,2 pts` des faux refus avec `1` seul sur-refus lorsque le bon article est présent, en contrepartie d'une prudence moindre sur les `14` questions `doute` suivie spécifiquement lors de l'évaluation finale).
+
+---
+
+## 8. Références officielles LiteLLM
 
 - Documentation générale LiteLLM : https://docs.litellm.ai/docs/
 - Réflexion et `reasoning_content` : https://docs.litellm.ai/docs/completion/reasoning_content
