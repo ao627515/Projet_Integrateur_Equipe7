@@ -203,11 +203,13 @@ def tracer_intervalles(
     resultats: list[dict[str, Any]],
     titre: str = "Écart avec la référence et IC à 95 % (bootstrap par famille)",
     chemin_sortie: str | Path | None = None,
+    ligne_cible: float | None = None,
 ):
     """Trace un point (écart) et une barre (IC 95 %) par résultat de ``bootstrap_apparie``.
 
     Une ligne verticale marque 0 : une barre entièrement à droite de 0 est un gain
-    significatif (en couleur), sinon la barre est grise. Renvoie la figure matplotlib.
+    significatif (en couleur), sinon la barre est grise. ``ligne_cible`` ajoute une ligne
+    verticale verte (par exemple la cible de +10 points). Renvoie la figure matplotlib.
     """
     import matplotlib.pyplot as plt
 
@@ -235,14 +237,17 @@ def tracer_intervalles(
             fontsize=8,
         )
         etiquettes.append(
-            f"{res['systeme']} | {res['metrique']} | {res['origine']}\n"
+            f"{res['systeme']} vs {res['reference']} | {res['metrique']} | {res['origine']}\n"
             f"(n={res['n_questions']}, {res['n_familles']} familles)"
         )
 
     axe.axvline(0, color="black", linestyle="--", linewidth=1)
+    if ligne_cible is not None:
+        axe.axvline(ligne_cible, color="tab:green", linestyle=":", linewidth=1.5, label=f"Cible ({ligne_cible:+.0f} pts)")
+        axe.legend(loc="lower left", fontsize=8)
     axe.set_yticks(list(range(len(resultats) - 1, -1, -1)))
     axe.set_yticklabels(etiquettes, fontsize=8)
-    axe.set_xlabel(f"Écart avec {resultats[0]['reference']} (points de pourcentage)")
+    axe.set_xlabel("Écart avec la référence (points de pourcentage)")
     axe.set_title(titre)
     axe.grid(axis="x", alpha=0.3)
     figure.tight_layout()

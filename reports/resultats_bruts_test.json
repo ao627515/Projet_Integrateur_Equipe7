@@ -10,8 +10,8 @@
     "cascade_enabled": true,
     "n_fallback_degraded": 0,
     "n_from_cache": 0,
-    "cache_path": "C:\\Users\\TUF-A16\\Desktop\\me\\cours\\u-auben\\master-1\\projet-integrateur\\Projet_Integrateur_Equipe7\\reports\\test_stage2_cache.jsonl",
-    "csv_output_path": "C:\\Users\\TUF-A16\\Desktop\\me\\cours\\u-auben\\master-1\\projet-integrateur\\Projet_Integrateur_Equipe7\\reports\\resultats_test_par_question.csv",
+    "cache_path": ".\\reports\\test_stage2_cache.jsonl",
+    "csv_output_path": ".\\reports\\resultats_test_par_question.csv",
     "llm_models_used": [
       "anthropic/claude-haiku-5-5"
     ],

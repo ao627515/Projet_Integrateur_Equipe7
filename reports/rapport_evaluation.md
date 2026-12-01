@@ -45,6 +45,9 @@ Le **bootstrap** est une méthode statistique de rééchantillonnage avec remise
 | vs **BM25 enrichi** | `aveugle` (`n = 45`) | `+53,3 pts` `[+34,1 ; +71,4]` | `+43,7 pts` `[+31,5 ; +55,7]` | **Solide** |
 | vs **Hybride (`BM25 + E5`)** | `aveugle` (`n = 45`) | `+11,1 pts` `[+0,0 ; +22,7]` | `+5,9 pts` `[-4,9 ; +17,1]` | Tendance positive non significative à `95 %` |
 | vs **Hybride (`BM25 + E5`)** | `toutes` (`n = 60`) | `+5,0 pts` `[-4,8 ; +14,8]` | `+1,9 pts` `[-8,0 ; +11,6]` | Non significatif à `95 %` |
+| *Hybride (`BM25 + E5`) vs **BM25 brut*** | `aveugle` (`n = 45`) | `+44,4 pts` `[+27,3 ; +62,2]` | `+38,9 pts` `[+25,8 ; +52,6]` | **Solide** |
+
+L'essentiel du gain vient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
 
 *Figure associée : `reports/figures/fig_bootstrap_gains_test.png`.*
 
@@ -54,10 +57,14 @@ Le **bootstrap** est une méthode statistique de rééchantillonnage avec remise
 
 Selon la convention unifiée du protocole, toute décision différente de `repondre` (`refuser_hors_champ` ou `demander_clarification`) compte comme un refus ou une non-réponse.
 
+Les intervalles entre crochets sont des IC 95 % par bootstrap tiré par familles (`B = 10 000`, `bootstrap_refus`).
+
 | Étape évaluée | Refus `hors_champ` (`n = 15`, cible `≥ 80 %`) | Faux refus `dans_le_champ` (`n = 60`, cible `≤ 10 %`) | Prudence `doute` (`n = 6`) | Clarification directe `doute` (`n = 6`) | `AUC-ROC` amont |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **`Selected_FiltreAmont`** *(1er étage seul)* | `46,7 %` (`7/15`) | `6,7 %` (`4/60`) | `33,3 %` (`2/6`) | `0,0 %` (`0/6`) | `0,739` |
-| **`Selected_CascadeLLM`** *(cascade complète)* | **`86,7 %`** (`13/15`) | **`13,3 %`** (`8/60`, dont `8,9 %` sur `aveugle`) | **`83,3 %`** (`5/6`) | `16,7 %` (`1/6`) | `0,739` *(signal amont)* |
+| **`Selected_FiltreAmont`** *(1er étage seul)* | `46,7 %` (`7/15`) `[20,0 ; 73,3]` | `6,7 %` (`4/60`) `[1,5 ; 13,7]` | `33,3 %` (`2/6`) | `0,0 %` (`0/6`) | `0,739` `[0,568 ; 0,888]` |
+| **`Selected_CascadeLLM`** *(cascade complète)* | **`86,7 %`** (`13/15`) `[66,7 ; 100]` | **`13,3 %`** (`8/60`) `[5,4 ; 22,4]` | **`83,3 %`** (`5/6`) | `16,7 %` (`1/6`) | `0,739` `[0,568 ; 0,888]` *(signal amont)* |
+
+Avec `15` questions `hors_champ`, l'IC du refus de la cascade descend à `66,7 %` : le résultat observé dépasse la cible de `80 %` sans que cela soit statistiquement établi. L'IC des faux refus contient le seuil de `10 %` : le dépassement observé n'est pas non plus statistiquement établi.
 
 *Figure associée : `reports/figures/fig_test_refus_cascade.png`.*
 
@@ -68,10 +75,10 @@ Toutes les non-réponses `dans_le_champ` sont des `refuser_hors_champ` (`faux_re
 | Étape responsable | Volume | Questions (`article_principal`) | Présence dans le top-5 | Interprétation |
 | :--- | :---: | :--- | :--- | :--- |
 | **Filtre amont (`stage1_retrieval`)** | `4/60` (`6,7 %`) | `Q038` (art. 89), `Q183` (art. 313), `Q148` (art. 431), `Q199` (art. 58) | `4/4` présents (rang 1 et `Rappel@5 = 100 %` pour `Q183`, `Q148`, `Q199` ; rang 3 pour `Q038`) | **Vrais faux refus** : le classifieur logistique bloque (`prob_hc` de `0,699` à `0,845`) alors que le moteur de recherche avait trouvé le bon article. |
-| **Vérificateur LLM (`stage2_llm`)** | `4/60` (`6,7 %`) | `Q023` (art. 401), `Q051` (art. 83), `Q006` (art. 111), `Q089` (art. 152) | `0/4` présents dans le top-5 ni dans le top-15 initial (`Succès@5 = 0`) | **Refus protecteurs** : `0 %` de sur-refus LLM quand l'article attendu est fourni ; la cause est l'échec de recherche en amont et le refus évite une réponse erronée. |
+| **Vérificateur LLM (`stage2_llm`)** | `4/60` (`6,7 %`) | `Q023` (art. 401), `Q051` (art. 83), `Q006` (art. 111), `Q089` (art. 152) | Article principal absent du top-5 et du top-15 initial pour `4/4` (`Succès@5 = 0`) ; pour `Q023`, un article secondaire attendu figurait dans le top-5 (`Rappel@5 = 0,5`) | **Refus protecteurs** : `0 %` de sur-refus LLM quand l'article attendu est fourni ; la cause est l'échec de recherche en amont et le refus évite une réponse erronée. |
 
-La ventilation par origine montre également une nette différence entre sous-groupes :
-- sur **`aveugle` (`n = 45`)**, l'indicateur principal atteint **`8,9 %`** (`4/45`), sous le plafond de `10 %` ;
+La ventilation par origine (éclairage complémentaire : la cible de `10 %` porte sur les `60` questions `dans_le_champ`) :
+- sur **`aveugle` (`n = 45`)**, `8,9 %` (`4/45`) ;
 - sur **`equipe` (`n = 15`)**, `4` questions sont refusées (`26,7 %` : `Q148` et `Q199` bloquées par le filtre amont, `Q006` et `Q089` refusées par le LLM faute d'article pertinent dans le contexte).
 
 ### 3.2 Analyse des cas `hors_champ` et `doute`
@@ -98,21 +105,20 @@ L'audit détaillé des `60` questions `dans_le_champ` (`reports/figures/fig_anal
 | Critère | Objectif du protocole | Résultat officiel (`test.json`) | Statut |
 | :--- | :--- | :--- | :--- |
 | **Recherche (`aveugle`, `n = 45`)** | Gain `≥ +10 pts` vs `BM25 brut` (`IC 95 % > 0`), sans régression `R@5` | `S@5 = 68,9 %` (`+55,6 pts`, IC `[+36,7 ; +74,4]`), `R@5 = 57,0 %` (`+44,8 pts`, IC `[+34,1 ; +56,4]`) | **Atteint** |
-| **Refus `hors_champ` (`n = 15`)** | `≥ 80 %` | `86,7 %` (`13/15`) | **Atteint** |
-| **Faux refus `dans_le_champ` (`n = 60`)** | `≤ 10 %` | `13,3 %` (`8/60`) dont **`8,9 %` (`4/45`) sur `aveugle`** et `4/60` refus protecteurs | **Légèrement manqué** |
+| **Refus `hors_champ` (`n = 15`)** | `≥ 80 %` | `86,7 %` (`13/15`), IC 95 % `[66,7 ; 100]` | **Atteint** (non établi statistiquement, `n = 15`) |
+| **Faux refus `dans_le_champ` (`n = 60`)** | `≤ 10 %` | `13,3 %` (`8/60`), IC 95 % `[5,4 ; 22,4]` (`8,9 %` sur `aveugle`, `4/60` refus protecteurs) | **Non atteint** (écart non significatif) |
 | **Zone `doute` (`n = 6`)** | Prudence sans réponse péremptoire erronée | `83,3 %` de prudence (`5/6` : `1` clarif., `4` refus, `1` rép.) | **Partiel** |
 | **Citations inventées (`n = 68` appels LLM)** | `0 %` | **`0,0 %`** (`0/68`, `0` dégradé) | **Atteint** |
 | **Latence** | `< 10 s` en moyenne (vs PDF 127 à 128 p.) | Moyenne **`7,98 s`**, médiane **`7,00 s`** (`P95 = 20,9 s`) | **Atteint (moyenne / médiane)** |
 | **Audit manuel de fidélité** | `≥ 30` réponses : `≥ 85 %` fidèles, `0 %` erreur num. (`≤ 5 %` toléré), `≥ 90 %` prompt | À réaliser sur `reports/resultats_bruts_test.json` | **À faire** |
 | **Essai utilisateurs** | `≥ 10` testeurs, `≥ 80 %` d'avis positifs | Prévu avec le prototype web léger | **À faire** |
 
-### 5.2 Justification de l'acceptation opérationnelle sans modifier le seuil du protocole
+### 5.2 Lecture du faux refus sans modifier le seuil du protocole
 
-Nous conservons intact le seuil pré-test de `≤ 10 %` dans `docs/protocole_evaluation.md` pour garantir l'absence de biais a posteriori. Le dépassement global de `3,3` points (`8/60` au lieu d'au plus `6/60`) reste toutefois acceptable pour passer aux phases suivantes pour trois raisons vérifiées :
+Le seuil pré-test de `≤ 10 %` reste intact dans `docs/protocole_evaluation.md` et porte sur les `60` questions `dans_le_champ` : le résultat officiel (`13,3 %`, `8/60`) ne l'atteint pas. Le dépassement (`3,3` points, soit `2` questions) n'est cependant pas statistiquement établi (IC 95 % `[5,4 ; 22,4]`). Deux constats orientent la suite des travaux :
 
-1. **Conformité sur l'indicateur principal :** sur les `45` questions rédigées à l'aveugle, le taux de faux refus vaut `8,9 %` (`4/45`), en dessous du seuil de `10 %`.
-2. **Absence de sur-refus injustifié du LLM :** dès que l'article principal figure dans les `5` extraits transmis, le vérificateur LLM ne refuse jamais à tort (`0 %` de faux refus). Les `4` refus LLM (`Q023`, `Q051`, `Q006`, `Q089`) évitent au contraire une réponse inexacte lorsque l'article attendu manque.
-3. **Marge d'amélioration identifiée sur le filtre amont :** `3` des `4` vrais faux refus amont (`Q183`, `Q148`, `Q199`) avaient pourtant placé le bon article au rang 1 avec `Rappel@5 = 100 %`.
+1. **Absence de sur-refus injustifié du LLM :** dès que l'article principal figure dans les `5` extraits transmis, le vérificateur LLM ne refuse jamais à tort (`0 %` de faux refus). Les `4` refus LLM (`Q023`, `Q051`, `Q006`, `Q089`) évitent au contraire une réponse inexacte lorsque l'article attendu manque.
+2. **Marge d'amélioration identifiée sur le filtre amont :** `3` des `4` vrais faux refus amont (`Q183`, `Q148`, `Q199`) avaient pourtant placé le bon article au rang 1 avec `Rappel@5 = 100 %`.
 
 ### 5.3 Limites et suite des travaux
 
