@@ -29,7 +29,7 @@ Projet_Integrateur_Equipe7/
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (49 tests hors ligne + 1 test LLM opt-in : corpus, retrieval, generation, bootstrap, erreurs, évaluation)
+└── tests/                    # Tests automatisés (53 tests hors ligne + 1 test LLM opt-in : corpus, retrieval, generation, bootstrap, erreurs, évaluation)
 ```
 
 ## Documentation clé
@@ -134,7 +134,7 @@ uv run python scripts/run_retrieval_experiments.py --device cpu
 ### 4. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (49 tests hors ligne, 1 test LLM réel ignoré par défaut) :
+# Exécution complète (53 tests hors ligne, 1 test LLM réel ignoré par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 
