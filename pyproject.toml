@@ -37,6 +37,7 @@ include = ["src*"]
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "python-docx>=1.2.0",
 ]
 gpu = [
     "onnxruntime-gpu>=1.20.0",
