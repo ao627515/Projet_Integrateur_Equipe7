@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +40,12 @@ from src.retrieval.evaluation import (
 )
 from src.retrieval.fusion import FusionStrategy, RRFFusion, WeightedMinMaxFusion
 from src.retrieval.hybrid import HybridRetriever
-from src.retrieval.journal import resolve_author
+from src.retrieval.journal import (
+    ExperienceJournal,
+    deduplicate_journal_rows,
+    resolve_author,
+    write_journal_csv,
+)
 from src.retrieval.pipeline import RetrievalExperimentPipeline
 from src.retrieval.plotting import (
     generate_validation_figures,
@@ -65,6 +71,7 @@ from src.retrieval.representations import (
 )
 from src.retrieval.schemas import (
     ArticleDTO,
+    ExperimentRowDTO,
     ValidationQuestionDTO,
     load_articles_dto,
     load_validation_questions_dto,
@@ -313,9 +320,23 @@ class RetrievalTests(unittest.TestCase):
                 experiments=[spec],
                 tuning_specs=[],
             ).run()
-            self.assertEqual(res2["total_journal_rows"], 2)
+            self.assertEqual(res2["total_journal_rows"], 1)
+            spec2 = ExperimentSpec(
+                name="Test Pipeline BM25 v2",
+                variables_desc="texte seul",
+                protocol_desc="BM25Okapi(k1=1.2); StratifiedGroupKFold(k=5)",
+                retriever=BM25Retriever("BM25_pipe_v2", rep_config=raw_cfg),
+                comment="Variante distincte",
+            )
+            res3 = RetrievalExperimentPipeline(
+                config=cfg,
+                experiments=[spec2],
+                tuning_specs=[],
+            ).run()
+            self.assertEqual(res3["total_journal_rows"], 2)
             content = journal_out.read_text(encoding="utf-8")
             self.assertIn("Test Pipeline BM25", content)
+            self.assertIn("Test Pipeline BM25 v2", content)
             lines = content.splitlines()
             self.assertEqual(len(lines), 3)
             self.assertTrue(all(line.strip() for line in lines))
@@ -545,6 +566,70 @@ class RetrievalTests(unittest.TestCase):
         )
         self.assertEqual(provs_cpu, ["CPUExecutionProvider"])
         self.assertEqual(dev_cpu, "cpu")
+
+    def test_journal_deduplication_and_dirty_guard(self) -> None:
+        def make_row(
+            commit: str = "abc1234",
+            modele: str = "Modele A",
+            reglages: str = "k=5",
+            succes5: str = "50.0 (± 2.0)",
+        ) -> ExperimentRowDTO:
+            return ExperimentRowDTO(
+                date_auteur="2026-12-03 10:00:00, test",
+                commit=commit,
+                modele=modele,
+                variables="texte",
+                reglages_protocole=reglages,
+                succes5_aveugle_moy_std=succes5,
+                rappel5_aveugle_moy_std="45.0 (± 2.0)",
+                succes5_equipe_moy_std="55.0 (± 2.0)",
+                rappel5_equipe_moy_std="50.0 (± 2.0)",
+                succes5_global_moy_std="51.0 (± 2.0)",
+                rappel5_global_moy_std="46.0 (± 2.0)",
+                couverture_insuffisante_pct="10.0",
+                refus_hors_champ_oof_pct="20.0",
+                faux_refus_oof_pct="5.0",
+                graine="42",
+                commentaire="test",
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            journal_path = Path(tmpdir) / "journal.csv"
+            clean_row = make_row(commit="abc1234")
+            dirty_row = make_row(commit="abc1234-dirty")
+
+            # reject_dirty=True doit bloquer un commit -dirty
+            with self.assertRaises(ValueError):
+                write_journal_csv(journal_path, [dirty_row], reject_dirty=True)
+
+            # reject_dirty=False doit émettre un avertissement UserWarning
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                total_dirty = write_journal_csv(journal_path, [dirty_row], reject_dirty=False)
+                self.assertEqual(total_dirty, 1)
+                self.assertTrue(any(issubclass(w.category, UserWarning) for w in caught))
+
+            # deduplicate=False autorise les doublons exacts
+            journal_raw = Path(tmpdir) / "journal_raw.csv"
+            self.assertEqual(write_journal_csv(journal_raw, [clean_row], deduplicate=False), 1)
+            self.assertEqual(write_journal_csv(journal_raw, [clean_row], deduplicate=False), 2)
+
+            # ExperienceJournal déduplique par défaut les ré-exécutions identiques
+            # mais conserve les variantes distinctes
+            journal_dedup = Path(tmpdir) / "journal_dedup.csv"
+            ej = ExperienceJournal(journal_dedup)
+            self.assertEqual(ej.record([clean_row, clean_row]), 1)
+            self.assertEqual(ej.record([make_row(commit="def5678", reglages="k=10")]), 2)
+
+        # deduplicate_journal_rows préfère un commit propre à un doublon -dirty
+        rows_raw = [
+            make_row(commit="aaa1111-dirty").to_csv_dict(),
+            make_row(commit="bbb2222").to_csv_dict(),
+            make_row(commit="bbb2222-dirty").to_csv_dict(),
+        ]
+        cleaned = deduplicate_journal_rows(rows_raw)
+        self.assertEqual(len(cleaned), 1)
+        self.assertEqual(cleaned[0]["commit"], "bbb2222")
 
 
 if __name__ == "__main__":
