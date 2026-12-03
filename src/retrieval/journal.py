@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import subprocess
+import warnings
 from datetime import datetime
 from pathlib import Path
 from typing import Sequence
@@ -98,12 +99,76 @@ def build_experiment_row(
     )
 
 
+def _dedup_key(row_dict: dict[str, str]) -> tuple[str, ...]:
+    """Construit l'empreinte de déduplication d'une ligne de journal."""
+    return (
+        row_dict.get("modele", ""),
+        row_dict.get("variables", ""),
+        row_dict.get("reglages_protocole", ""),
+        row_dict.get("graine", ""),
+        row_dict.get("succes5_aveugle_moy_std", ""),
+        row_dict.get("rappel5_aveugle_moy_std", ""),
+    )
+
+
+def _config_key(row_dict: dict[str, str]) -> tuple[str, ...]:
+    """Clé de configuration (modèle, variables, réglages, graine) pour nettoyage du journal."""
+    return (
+        row_dict.get("modele", ""),
+        row_dict.get("variables", ""),
+        row_dict.get("reglages_protocole", ""),
+        row_dict.get("graine", ""),
+    )
+
+
+def _is_dirty_commit(commit: str) -> bool:
+    return commit.strip().endswith("-dirty")
+
+
+def deduplicate_journal_rows(rows: Sequence[dict[str, str]]) -> list[dict[str, str]]:
+    """Déduplique les lignes du journal en privilégiant les commits propres puis la plus récente."""
+    best_by_key: dict[tuple[str, ...], tuple[int, dict[str, str]]] = {}
+    order: list[tuple[str, ...]] = []
+
+    for idx, row in enumerate(rows):
+        normalized = {col: str(row.get(col, "")) for col in JOURNAL_COLUMNS}
+        key = _config_key(normalized)
+        is_clean = not _is_dirty_commit(normalized.get("commit", ""))
+        if key not in best_by_key:
+            best_by_key[key] = (idx, normalized)
+            order.append(key)
+        else:
+            _, prev_row = best_by_key[key]
+            prev_clean = not _is_dirty_commit(prev_row.get("commit", ""))
+            # Préférer un commit propre à un commit -dirty ; à propreté égale, garder la dernière entrée.
+            if is_clean or not prev_clean:
+                best_by_key[key] = (idx, normalized)
+
+    kept = [best_by_key[k] for k in order]
+    kept.sort(key=lambda item: item[0])
+    return [row for _, row in kept]
+
+
 def write_journal_csv(
     journal_path: Path,
     new_rows: Sequence[ExperimentRowDTO],
     append: bool = True,
+    deduplicate: bool = True,
+    reject_dirty: bool = False,
 ) -> int:
-    """Écrit le journal CSV de manière atomique (en ajout par défaut) et retourne le total de lignes."""
+    """Écrit le journal CSV de manière atomique (dédupliqué par défaut) et retourne le total de lignes."""
+    for row in new_rows:
+        if _is_dirty_commit(row.commit):
+            if reject_dirty:
+                raise ValueError(
+                    f"Commit dirty interdit pour le journal : {row.commit}. Committer avant d'exécuter."
+                )
+            warnings.warn(
+                f"Journalisation sur commit non propre ({row.commit}). Committer avant de geler les résultats.",
+                UserWarning,
+                stacklevel=2,
+            )
+
     existing_dicts: list[dict[str, str]] = []
     if append and journal_path.exists():
         raw = journal_path.read_text(encoding="utf-8")
@@ -113,7 +178,19 @@ def write_journal_csv(
                 if any(str(v).strip() for v in row.values() if v is not None):
                     existing_dicts.append({col: str(row.get(col, "")) for col in JOURNAL_COLUMNS})
 
-    all_dicts = existing_dicts + [row.to_csv_dict() for row in new_rows]
+    incoming_dicts = [row.to_csv_dict() for row in new_rows]
+    if deduplicate:
+        seen = {_dedup_key(row) for row in existing_dicts}
+        filtered_incoming: list[dict[str, str]] = []
+        for row_dict in incoming_dicts:
+            key = _dedup_key(row_dict)
+            if key not in seen:
+                seen.add(key)
+                filtered_incoming.append(row_dict)
+        all_dicts = existing_dicts + filtered_incoming
+    else:
+        all_dicts = existing_dicts + incoming_dicts
+
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=list(JOURNAL_COLUMNS), lineterminator="\n")
     writer.writeheader()
@@ -126,19 +203,34 @@ def write_journal_csv(
 class ExperienceJournal:
     """Service de journalisation des expériences vers un fichier CSV horodaté."""
 
-    def __init__(self, journal_path: Path, append: bool = True) -> None:
+    def __init__(
+        self,
+        journal_path: Path,
+        append: bool = True,
+        deduplicate: bool = True,
+        reject_dirty: bool = False,
+    ) -> None:
         self.journal_path = journal_path
         self.append = append
+        self.deduplicate = deduplicate
+        self.reject_dirty = reject_dirty
 
     def record(self, rows: Sequence[ExperimentRowDTO]) -> int:
         """Persiste les nouvelles lignes et retourne le nombre total d'entrées."""
-        return write_journal_csv(self.journal_path, rows, append=self.append)
+        return write_journal_csv(
+            self.journal_path,
+            rows,
+            append=self.append,
+            deduplicate=self.deduplicate,
+            reject_dirty=self.reject_dirty,
+        )
 
 
 __all__ = [
     "ExperienceJournal",
     "build_experiment_row",
     "build_stamp",
+    "deduplicate_journal_rows",
     "format_ms",
     "get_git_commit",
     "resolve_author",
