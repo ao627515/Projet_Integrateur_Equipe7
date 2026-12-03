@@ -24,6 +24,7 @@ from src.evaluation.audit_fidelite import (
     build_default_retrieval_pipeline_for_audit,
     load_articles_dto,
 )
+from src.evaluation.audit_html import export_audit_html
 from src.generation.factory import try_build_cascade_assistant
 
 
@@ -53,6 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-cache", action="store_true", help="Ignore le cache JSONL et régénère toutes les réponses.")
     parser.add_argument("--allow-degraded", action="store_true", help="Autorise l'export en mode dégradé si le LLM est indisponible.")
     parser.add_argument("--no-progress", action="store_true", help="Désactive la barre de progression tqdm.")
+    parser.add_argument("--with-html", action="store_true", help="Génère aussi l'interface HTML autonome à côté de chaque CSV.")
+    parser.add_argument("--html-from-csv", type=Path, default=None, help="Convertit directement un CSV d'audit existant en interface HTML hors ligne.")
     parser.add_argument("--dry-run", action="store_true", help="Valide les entrées et la stratification sans appeler le LLM.")
     return parser
 
@@ -90,8 +93,14 @@ def main() -> int:
     test_results_path = _resolve_path(args.test_results) or AuditFideliteConfig().test_raw_results_path
     input_path = _resolve_path(args.input)
     output_path = _resolve_path(args.output)
+    html_csv_path = _resolve_path(args.html_from_csv)
 
     try:
+        if html_csv_path is not None:
+            html_out = export_audit_html(html_csv_path, html_path=output_path)
+            print(f"Interface HTML générée : {html_out}", flush=True)
+            return 0
+
         print("[1/4] Chargement du corpus officiel et des sources...", flush=True)
         if not corpus_path.exists():
             raise FileNotFoundError(f"Corpus introuvable : '{corpus_path}'.")
@@ -156,6 +165,9 @@ def main() -> int:
         for src, out_csv, stratify in jobs:
             summary = runner.run(src, out_csv, stratify=stratify, dry_run=args.dry_run)
             _print_summary(summary)
+            if args.with_html and not args.dry_run and summary.output_path is not None:
+                html_out = export_audit_html(summary.output_path)
+                print(f"  Interface HTML -> {html_out}", flush=True)
         return 0
 
     except PermissionError as exc:

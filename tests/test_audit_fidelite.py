@@ -20,6 +20,7 @@ from src.evaluation.audit_fidelite import (
     assign_review_flags,
     select_stratified_sample,
 )
+from src.evaluation.audit_html import export_audit_html
 from src.generation.schemas import CascadeDecisionDTO, GenerationRequestDTO, GroundedVerificationDTO
 from src.retrieval.base import QueryInput
 from src.retrieval.schemas import ArticleDTO
@@ -301,6 +302,42 @@ class AuditFideliteTests(unittest.TestCase):
                 retrieval_pipeline=_FakeRetrievalPipeline(),
             ).run(source, tmp / "deg.csv", stratify=False)
             self.assertEqual(summary_deg.degraded_count, 6)
+
+    def test_export_audit_html_generates_self_contained_interface(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            csv_path = tmp / "sample_audit.csv"
+            with csv_path.open("w", encoding="utf-8-sig", newline="") as fh:
+                writer = csv.DictWriter(
+                    fh,
+                    fieldnames=["id", "question", "reponse_llm", "extraits_articles_attendus", "double_annotation", "relecture_juriste"],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "id": "Q001",
+                        "question": "Quel est le délai </script> ?",
+                        "reponse_llm": "Le délai est de 72 heures.",
+                        "extraits_articles_attendus": "[Art. 185] Soixante-douze heures.",
+                        "double_annotation": "oui",
+                        "relecture_juriste": "non",
+                    }
+                )
+            html_out = export_audit_html(
+                csv_path,
+                system_prompt="PROMPT TEST PERSONNALISE",
+                prompt_version="9.9",
+            )
+            self.assertTrue(html_out.exists())
+            content = html_out.read_text(encoding="utf-8")
+            self.assertIn("sample_audit.csv", content)
+            self.assertIn("Alexis (annot1)", content)
+            self.assertIn("Faridatou (annot2)", content)
+            self.assertIn("Juriste (avis_juriste)", content)
+            self.assertIn("PROMPT TEST PERSONNALISE", content)
+            self.assertIn("9.9", content)
+            self.assertIn(r"<\/script>", content)
+            self.assertNotIn("Quel est le délai </script>", content)
 
 
 if __name__ == "__main__":
