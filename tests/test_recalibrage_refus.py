@@ -24,17 +24,19 @@ from src.retrieval.schemas import load_validation_questions_dto
 
 
 class _DummyRetriever:
-    """Retriever factice déterministe pour tester compute_stage1_features_matrix."""
+    """Retriever factice déterministe avec compteur d'appels pour tester le cache."""
 
     def __init__(self, name: str, shift: float = 0.0) -> None:
         self.name = name
         self.shift = shift
+        self.calls = 0
         self._nums = list(range(1, 21))
 
     def index(self, articles) -> None:  # pragma: no cover - no-op
         return None
 
     def score_all(self, question: str) -> tuple[list[int], np.ndarray]:
+        self.calls += 1
         rng = np.random.default_rng(abs(hash(question)) % (2**31))
         base = rng.uniform(0.1, 0.9, size=len(self._nums)) + self.shift
         return self._nums, np.clip(base, 0.01, 0.99)
@@ -63,10 +65,9 @@ def _make_synthetic_validation_set(
                 "origine": "aveugle" if i % 4 != 0 else "equipe",
                 "statut_champ": "dans_le_champ",
                 "strate": "dans_le_champ__sans_renvoi",
-                "famille_id": None,
+                "famille_id": f"FAM_{i // 2:02d}" if i < 6 else None,
             }
         )
-        # Scores élevés pour dans_le_champ (proche du Code)
         feats.append(rng.normal(loc=[0.85, 2.2, 2.0, 2.5, 0.8, 1.5], scale=0.35))
 
     for i in range(n_hc):
@@ -80,7 +81,6 @@ def _make_synthetic_validation_set(
                 "famille_id": None,
             }
         )
-        # Scores plus bas pour hors_champ (éloigné du Code)
         feats.append(rng.normal(loc=[0.55, 0.8, 0.6, -1.2, 0.2, -1.8], scale=0.45))
 
     for i in range(n_dt):
@@ -100,7 +100,7 @@ def _make_synthetic_validation_set(
 
 
 class TestRecalibrageRefus(unittest.TestCase):
-    """Vérifie le recalibrage OOF sur les plis du J4, les IC 95 % et le garde-fou anti-test."""
+    """Vérifie le recalibrage OOF optimisé, les IC 95 %, les coûts et le garde-fou anti-test."""
 
     def test_blocks_test_dataset_guard(self) -> None:
         items, feats = _make_synthetic_validation_set()
@@ -124,7 +124,7 @@ class TestRecalibrageRefus(unittest.TestCase):
                 save_figure=False,
             )
 
-    def test_recalibration_cv_ic95_and_figure(self) -> None:
+    def test_recalibration_cv_ic95_costs_and_figure(self) -> None:
         items, feats = _make_synthetic_validation_set()
         cands = build_default_recalibration_grid(alphas=(0.02, 0.05, 0.10))
 
@@ -137,7 +137,7 @@ class TestRecalibrageRefus(unittest.TestCase):
                 target_max_faux_refus_pct=5.0,
                 n_splits=5,
                 random_state=42,
-                bootstrap_iterations=500,
+                bootstrap_iterations=1000,
                 figure_path=fig_path,
                 save_figure=True,
             )
@@ -153,8 +153,12 @@ class TestRecalibrageRefus(unittest.TestCase):
                 self.assertEqual(r.n_dans_le_champ, 60)
                 self.assertEqual(r.n_hors_champ, 20)
                 self.assertEqual(r.n_doute, 10)
-                self.assertIsNotNone(r.faux_refus_ic95_bas)
-                self.assertIsNotNone(r.faux_refus_ic95_haut)
+                self.assertEqual(r.n_parametres, 7)
+                self.assertGreaterEqual(r.latence_par_question_ms, 0.0)
+                self.assertIsNotNone(r.brier_score_oof)
+                assert r.brier_score_oof is not None
+                self.assertLess(r.brier_score_oof, 0.25)
+
                 assert r.faux_refus_ic95_bas is not None and r.faux_refus_ic95_haut is not None
                 self.assertLessEqual(r.faux_refus_ic95_bas, r.faux_refus_pct + 1e-6)
                 self.assertGreaterEqual(r.faux_refus_ic95_haut, r.faux_refus_pct - 1e-6)
@@ -163,7 +167,6 @@ class TestRecalibrageRefus(unittest.TestCase):
                 self.assertLessEqual(r.refus_hors_champ_ic95_bas, r.refus_hors_champ_pct + 1e-6)
                 self.assertGreaterEqual(r.refus_hors_champ_ic95_haut, r.refus_hors_champ_pct - 1e-6)
 
-                self.assertIsNotNone(r.auc_roc)
                 assert r.auc_roc is not None
                 self.assertGreater(r.auc_roc, 0.8)
 
@@ -171,13 +174,18 @@ class TestRecalibrageRefus(unittest.TestCase):
                     self.assertEqual(r.delta_faux_refus_vs_ref_pts, 0.0)
                     self.assertEqual(r.delta_refus_hc_vs_ref_pts, 0.0)
 
-            # Le formatage tableau doit contenir autant de lignes que de candidats
+            # Diagnostic IDs cohérent
+            self.assertIsInstance(report.faux_refus_evites_ids, tuple)
+            self.assertIsInstance(report.hors_champ_transferes_llm_ids, tuple)
+
             records = format_recalibration_records(report)
             self.assertEqual(len(records), 3)
             self.assertEqual(sum(1 for rec in records if rec["retenue"]), 1)
+            self.assertIn("brier_oof", records[0])
+            self.assertIn("latence_q_ms", records[0])
 
     def test_reproducibility_on_real_validation_j4_folds(self) -> None:
-        """Vérifie la compatibilité exacte avec validation.json (189 questions) et ses plis J4."""
+        """Vérifie la reproductibilité stricte sur validation.json (189 questions) et ses plis J4."""
         val_items = load_validation_questions_dto(DEFAULT_VALIDATION_PATH)
         rng = np.random.default_rng(42)
         feats = np.vstack(
@@ -196,7 +204,7 @@ class TestRecalibrageRefus(unittest.TestCase):
             feats,
             val_items,
             candidates=cands,
-            bootstrap_iterations=300,
+            bootstrap_iterations=500,
             save_figure=False,
             source_path=DEFAULT_VALIDATION_PATH,
         )
@@ -204,36 +212,54 @@ class TestRecalibrageRefus(unittest.TestCase):
             feats,
             val_items,
             candidates=cands,
-            bootstrap_iterations=300,
+            bootstrap_iterations=500,
             save_figure=False,
             source_path=DEFAULT_VALIDATION_PATH,
         )
         self.assertEqual(rep1.n_total, 189)
         self.assertEqual(
-            [replace(r, duree_ms=0.0) for r in rep1.rows],
-            [replace(r, duree_ms=0.0) for r in rep2.rows],
+            [replace(r, duree_ms=0.0, latence_par_question_ms=0.0) for r in rep1.rows],
+            [replace(r, duree_ms=0.0, latence_par_question_ms=0.0) for r in rep2.rows],
         )
         self.assertEqual(rep1.oof_decisions_by_label, rep2.oof_decisions_by_label)
 
-    def test_compute_features_matrix_and_paired_delta(self) -> None:
+    def test_features_disk_cache_and_vectorized_bootstrap(self) -> None:
         items, _ = _make_synthetic_validation_set(n_in=10, n_hc=5, n_dt=2)
         d_ret = _DummyRetriever("dense", shift=0.1)
         b_ret = _DummyRetriever("bm25", shift=0.0)
         r_ret = _DummyRetriever("rerank", shift=0.05)
-        mat = compute_stage1_features_matrix(items, d_ret, b_ret, r_ret)
-        self.assertEqual(mat.shape, (len(items), 6))
 
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cache_file = Path(tmpdir) / "stage1_feats.json"
+            mat1 = compute_stage1_features_matrix(
+                items, d_ret, b_ret, r_ret, features_cache_path=cache_file
+            )
+            calls_after_first = d_ret.calls
+            self.assertEqual(mat1.shape, (len(items), 6))
+            self.assertEqual(calls_after_first, len(items))
+
+            # 2e appel : doit lire le cache sans rappeler score_all
+            mat2 = compute_stage1_features_matrix(
+                items, d_ret, b_ret, r_ret, features_cache_path=cache_file
+            )
+            self.assertEqual(d_ret.calls, calls_after_first)
+            np.testing.assert_allclose(mat1, mat2)
+
+        # Bootstrap vectorisé : 2 faux refus en moins sur 10 dans_le_champ -> -20.0 pts
         ref_act = ["refuser_hors_champ"] * 2 + ["repondre"] * (len(items) - 2)
         cand_act = ["repondre"] * len(items)
         delta = paired_bootstrap_refusal_delta(
             items,
             cand_act,
             ref_act,
-            n_iterations=300,
+            n_iterations=2000,
             random_state=42,
         )
-        # 2 faux refus en moins sur 10 dans_le_champ -> -20.0 pts
         self.assertAlmostEqual(delta["delta_faux_refus_pts"], -20.0)
+        assert delta["delta_faux_refus_ic95_bas"] is not None
+        assert delta["delta_faux_refus_ic95_haut"] is not None
+        self.assertLessEqual(delta["delta_faux_refus_ic95_bas"], -20.0)
+        self.assertGreaterEqual(delta["delta_faux_refus_ic95_haut"], -20.0)
 
 
 if __name__ == "__main__":
