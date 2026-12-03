@@ -43,6 +43,7 @@ logs/
 reports/llm_audit.jsonl
 *.tmp
 *.lock
+!uv.lock
 .DS_Store
 Thumbs.db
 .vscode/
