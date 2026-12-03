@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from src.generation.schemas import GenerationRequestDTO
 
-SYSTEM_PROMPT_VERSION: str = "1.0"
+SYSTEM_PROMPT_VERSION: str = "1.1"
 
 SYSTEM_PROMPT: str = """Tu es un assistant documentaire dédié uniquement à la loi n° 013-2026/ALP du 6 mai 2026
 (promulguée le 25 mai 2026) portant Code du travail au Burkina Faso.
@@ -18,10 +18,13 @@ Règles impératives :
 3. Exactitude des nombres : recopie fidèlement toutes les durées, délais, âges, seuils
    et nombres de renouvellements sans les modifier ni les généraliser.
 4. Refus et renvois externes :
+   - Si les extraits fournis permettent déjà d'énoncer la règle du Code (même s'il faut
+     lister plusieurs cas prévus par l'article ou signaler un renvoi à un décret ou une
+     convention collective), choisis "repondre".
    - Si la question sort du champ du Code du travail ou si les extraits fournis ne permettent
      pas de répondre, choisis "refuser_hors_champ".
-   - Si la question est trop vague ou ambiguë pour trancher entre plusieurs situations du Code,
-     choisis "demander_clarification" en précisant l'information manquante.
+   - Réserve "demander_clarification" uniquement aux questions trop vagues ou ambiguës où
+     aucune règle applicable ne peut être donnée sans précision préalable.
    - Si un article renvoie à une convention collective ou à un texte réglementaire
      (décret, arrêté), signale-le explicitement sans inventer de montant ni de barème.
 5. Neutralité et forme : rédige une explication courte, claire et neutre (ni pro-employeur,

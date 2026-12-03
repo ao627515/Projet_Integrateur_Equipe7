@@ -29,7 +29,7 @@ Projet_Integrateur_Equipe7/
 ├── models/                   # Configurations / index légers
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Plan de projet , protocole d'évaluation, journal de bord, comptes rendus
-└── tests/                    # Tests automatisés (48 tests hors ligne + 1 test LLM opt-in : corpus, retrieval, generation, bootstrap, erreurs, évaluation)
+└── tests/                    # Tests automatisés (53 tests hors ligne + 1 test LLM opt-in : corpus, retrieval, generation, bootstrap, erreurs, évaluation)
 ```
 
 ## Documentation clé
@@ -118,7 +118,7 @@ uv run python scripts/qa_and_split_dataset.py \
 
 ### 3. Comparaison des moteurs de recherche sur `validation.json` (`scripts/run_retrieval_experiments.py`)
 
-Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses et les fusions hybrides réglées hors-pli sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` *(le reclassement Cross-Encoder `Modele 8` et l'ablation du refus `A..D` sont exécutés dans `notebooks/02_modelisation.ipynb`)* :
+Nous comparons les références (`TF-IDF brut`, `BM25 brut`), les variantes lexicales enrichies, les 3 modèles d'embeddings denses et les fusions hybrides réglées hors-pli sur `validation.json` uniquement (`test.json` reste verrouillé), puis ajoutons les résultats horodatés dans `reports/journal_experiences.csv` *(le reclassement par Cross-Encoder et l'ablation du filtre de refus amont sont exécutés dans `notebooks/02_modelisation.ipynb`)* :
 
 ```bash
 # Suite complète (embeddings GPU/CPU auto-détecté) + génération des figures :
@@ -134,7 +134,7 @@ uv run python scripts/run_retrieval_experiments.py --device cpu
 ### 4. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (48 tests hors ligne, 1 test LLM réel ignoré par défaut) :
+# Exécution complète (53 tests hors ligne, 1 test LLM réel ignoré par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 

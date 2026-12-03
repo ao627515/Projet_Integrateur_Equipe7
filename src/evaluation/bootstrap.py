@@ -199,10 +199,71 @@ def bootstrap_apparie(
     }
 
 
+def tracer_intervalles(
+    resultats: list[dict[str, Any]],
+    titre: str = "Écart avec la référence et IC à 95 % (bootstrap par famille)",
+    chemin_sortie: str | Path | None = None,
+    ligne_cible: float | None = None,
+):
+    """Trace un point (écart) et une barre (IC 95 %) par résultat de ``bootstrap_apparie``.
+
+    Une ligne verticale marque 0 : une barre entièrement à droite de 0 est un gain
+    significatif (en couleur), sinon la barre est grise. ``ligne_cible`` ajoute une ligne
+    verticale verte (par exemple la cible de +10 points). Renvoie la figure matplotlib.
+    """
+    import matplotlib.pyplot as plt
+
+    if not resultats:
+        raise ValueError("Aucun résultat de bootstrap à tracer.")
+
+    hauteur = 1.0 + 0.5 * len(resultats)
+    figure, axe = plt.subplots(figsize=(9, hauteur))
+    etiquettes = []
+    for position, res in enumerate(resultats):
+        # Le premier résultat est affiché en haut du graphique.
+        y = len(resultats) - 1 - position
+        if res["significatif"]:
+            couleur = "tab:blue"
+        else:
+            couleur = "tab:gray"
+        axe.plot([res["ic95_bas_pts"], res["ic95_haut_pts"]], [y, y], color=couleur, linewidth=3)
+        axe.plot(res["ecart_pts"], y, "o", color=couleur, markersize=8)
+        axe.annotate(
+            f"{res['ecart_pts']:+.1f} [{res['ic95_bas_pts']:+.1f} ; {res['ic95_haut_pts']:+.1f}]",
+            (res["ic95_haut_pts"], y),
+            xytext=(6, 0),
+            textcoords="offset points",
+            va="center",
+            fontsize=8,
+        )
+        etiquettes.append(
+            f"{res['systeme']} vs {res['reference']} | {res['metrique']} | {res['origine']}\n"
+            f"(n={res['n_questions']}, {res['n_familles']} familles)"
+        )
+
+    axe.axvline(0, color="black", linestyle="--", linewidth=1)
+    if ligne_cible is not None:
+        axe.axvline(ligne_cible, color="tab:green", linestyle=":", linewidth=1.5, label=f"Cible ({ligne_cible:+.0f} pts)")
+        axe.legend(loc="lower left", fontsize=8)
+    axe.set_yticks(list(range(len(resultats) - 1, -1, -1)))
+    axe.set_yticklabels(etiquettes, fontsize=8)
+    axe.set_xlabel("Écart avec la référence (points de pourcentage)")
+    axe.set_title(titre)
+    axe.grid(axis="x", alpha=0.3)
+    figure.tight_layout()
+
+    if chemin_sortie is not None:
+        chemin_sortie = Path(chemin_sortie)
+        chemin_sortie.parent.mkdir(parents=True, exist_ok=True)
+        figure.savefig(chemin_sortie, dpi=150, bbox_inches="tight")
+    return figure
+
+
 __all__ = [
     "COLONNES_ATTENDUES",
     "bootstrap_apparie",
     "charger_resultats",
     "convertir_binaire",
     "statut_champ",
+    "tracer_intervalles",
 ]
