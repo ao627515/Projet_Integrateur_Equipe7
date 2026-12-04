@@ -24,7 +24,7 @@ Ce journal consigne l'avancement technique, les décisions prises à l'issue des
 ## Évolutions par rapport au plan initial (`docs/plan_projet.md`)
 
 1. **Sorties conservées dans les notebooks (`notebooks/01_exploration.ipynb`, `notebooks/02_modelisation.ipynb` et `notebooks/03_evaluation_test.ipynb`) :**
-   - *Plan initial :* `docs/plan_projet_synthese.md` indiquait de vider les sorties des notebooks avant commit.
+   - *Plan initial :* `docs/plan_projet.md` indiquait de vider les sorties des notebooks avant commit.
    - *Décision retenue :* nous conservons les sorties et les graphiques intégrés (`13` figures d'exploration, `7` figures de modélisation et `4` figures d'évaluation finale) afin que les analyses restent directement lisibles sur GitHub, tout en maintenant les fichiers PNG exportés à jour dans `reports/figures/`.
 2. **Avancement des risques `R1` et `R2` :**
    - **Risque `R1` (jeu d'évaluation) :** le statut *« attente juriste »* noté dans `docs/plan_projet.md` est levé (`270/270` fiches validées) ; `scripts/qa_and_split_dataset.py --mode full --split` a gelé `validation.json` (`189`) et `test.json` (`81`) avec `Erreurs=0`, `Fuites=0` et `0` fuite de `famille_id` (`reports/rapport_qa_split.md`).

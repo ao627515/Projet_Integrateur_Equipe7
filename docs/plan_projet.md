@@ -129,7 +129,7 @@ Un rôle définit une responsabilité principale sans cloisonnement : chaque con
 ├── src/                      # Code Python réutilisable (.py) : common/, ingestion/, retrieval/, generation/, evaluation/, app/
 ├── models/                   # Configurations / index locaux légers (hors binaires lourds)
 ├── reports/                  # Figures, graphiques et tableaux d'évaluation
-├── docs/                     # plan_projet.md, plan_projet_synthese.md, protocole_evaluation.md, consignes_etiquetage.md, architecture_pipeline.md, journal_de_bord.md, comptes_rendus/
+├── docs/                     # plan_projet.md, protocole_evaluation.md, consignes_etiquetage.md, architecture_pipeline.md, journal_de_bord.md, comptes_rendus/
 └── tests/                    # Tests automatisés (intégrité 1..441, métriques, citations)
 ```
 
