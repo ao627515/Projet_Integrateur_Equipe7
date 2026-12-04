@@ -249,7 +249,7 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(rr_calls, ["a", "b", "c", "a"])
 
     def test_verifier_parses_three_actions_and_flags_hallucinated_citation(self) -> None:
-        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.1")
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.2")
         articles = _sample_articles()
         req = GenerationRequestDTO(
             query=QueryInput(id="Q010", text="Combien de fois peut-on renouveler l'essai ?"),
