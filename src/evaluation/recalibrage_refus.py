@@ -1,7 +1,21 @@
 """Recalibrage hors-pli optimisé du filtre amont de refus sur les plis du J4 (Jalon J6).
 
 Amélioration motivée par l'analyse des erreurs du J5 : sur ``test.json``, 4 des 8 faux refus
-provenaient du filtre amont (``Stage1RefusalFilter``) alors que le bon article était trouvé.
+provenaient du filtre amont (``Stage1RefusalFilter``) alors que le bon article était trouvé
+(rang 1 pour 3 d'entre eux), tandis que les 4 autres provenaient du LLM sur des questions dont
+l'article principal manquait dans le top-15 (0 faux refus LLM lorsque le bon article est fourni).
+
+Justification de la cible amont à 5 % (vs 10 % pour la cascade complète) :
+- Le protocole (``docs/protocole_evaluation.md``) fixe un plafond global de **<= 10 % de faux
+  refus pour la cascade complète** (filtre amont + vérificateur LLM).
+- Les faux refus des deux étages s'additionnent : toute question refusée au filtre amont n'est
+  jamais transmise au LLM, et le LLM génère une part incompressible d'environ 5 à 7 % de refus
+  sur les questions dont l'article attendu est absent du top-15 (4/60 = 6,7 % au J5).
+- Allouer un budget de **<= 5 % de faux refus au filtre amont** réserve donc ~5 points de marge
+  au 2e étage LLM pour maintenir la cascade sous le plafond des 10 %, tandis que les quelques
+  questions hors champ supplémentaires transférées au LLM sont rattrapées par ce dernier
+  (13/15 = 86,7 % de refus hors champ en cascade au J5).
+
 Conformément au protocole anti-fuite (Séance 7, section 7), tout recalibrage est effectué
 **exclusivement sur ``validation.json``** en utilisant les 5 plis ``StratifiedGroupKFold``
 du J4, avec :
@@ -48,35 +62,19 @@ from src.retrieval.base import BaseRetriever
 from src.retrieval.evaluation import build_group_ids, get_validation_folds, read_field
 from src.retrieval.refusal_benchmark import (
     _calibrate_prob_thresholds,
-    _distribution_stats,
     _statut_champ,
     decide_prob_action,
 )
 from src.retrieval.representations import extract_question_text
 from src.retrieval.schemas import load_validation_questions_dto
+from src.retrieval.selected_pipeline import extract_stage1_refusal_features
 
 DEFAULT_ALPHA_GRID: tuple[float, ...] = (0.02, 0.04, 0.05, 0.06, 0.08, 0.10)
 DEFAULT_C_GRID: tuple[float, ...] = (0.1,)
 DEFAULT_BOOTSTRAP_ITERATIONS: int = 10_000
-
-
-def _extract_stage1_features(
-    dense_scores: np.ndarray,
-    bm25_scores: np.ndarray,
-    rerank_scores: np.ndarray,
-) -> np.ndarray:
-    """Extrait les 6 signaux du filtre amont (identique à selected_pipeline.extract_stage1_refusal_features)."""
-    d_s1, _, _, _, _, d_z1 = _distribution_stats(dense_scores)
-    _, _, _, _, _, b_z1 = _distribution_stats(bm25_scores)
-
-    c_arr = np.asarray(rerank_scores, dtype=float)
-    pos_c = np.sort(c_arr[c_arr > 0.0])[::-1] if np.any(c_arr > 0.0) else np.zeros(1)
-    pos_c_clip = np.clip(pos_c, 1e-6, 1.0 - 1e-6)
-    ce_logits = np.log(pos_c_clip / (1.0 - pos_c_clip))
-    c_l1 = float(ce_logits[0])
-    c_l2 = float(ce_logits[1]) if len(ce_logits) > 1 else c_l1
-    c_lm5 = float(ce_logits[:5].mean())
-    return np.asarray([d_s1, d_z1, b_z1, c_l1, c_l1 - c_l2, c_lm5], dtype=float)
+# Budget de faux refus alloué au filtre amont (5 %) pour conserver ~5 pts de marge
+# pour le 2e étage LLM face au plafond de 10 % fixé par le protocole pour la cascade.
+DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT: float = 5.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,8 +192,15 @@ def compute_stage1_features_matrix(
     rerank_retriever: BaseRetriever,
     *,
     features_cache_path: Path | None = None,
+    release_dense_before_rerank: bool = True,
 ) -> np.ndarray:
-    """Extrait la matrice (N, 6) des signaux du filtre amont avec cache disque optionnel."""
+    """Extrait la matrice (N, 6) des signaux du filtre amont avec cache disque optionnel.
+
+    Pour éviter de conserver simultanément ``e5-large`` (~2,2 Go VRAM) et le Cross-Encoder
+    ``jina`` (~1,1 Go VRAM) en mémoire vidéo, les scores ``dense`` et ``BM25`` sont calculés
+    en premier, ``dense_retriever.release()`` est appelé s'il existe (les vecteurs encodés
+    restent dans ``_query_cache`` en RAM), puis ``rerank_retriever`` est exécuté seul.
+    """
     if not validation_items:
         raise ValueError("validation_items ne peut pas être vide.")
 
@@ -224,13 +229,23 @@ def compute_stage1_features_matrix(
         except Exception:
             pass
 
-    rows: list[np.ndarray] = []
-    for item in validation_items:
-        q_text = extract_question_text(item)
-        _, d_scores = dense_retriever.score_all(q_text)
-        _, b_scores = bm25_retriever.score_all(q_text)
-        _, c_scores = rerank_retriever.score_all(q_text)
-        rows.append(_extract_stage1_features(d_scores, b_scores, c_scores))
+    q_texts = [extract_question_text(item) for item in validation_items]
+    dense_scores_list = [dense_retriever.score_all(q_text)[1] for q_text in q_texts]
+    bm25_scores_list = [bm25_retriever.score_all(q_text)[1] for q_text in q_texts]
+
+    if release_dense_before_rerank:
+        release_fn = getattr(dense_retriever, "release", None)
+        if callable(release_fn):
+            release_fn()
+
+    rerank_scores_list = [rerank_retriever.score_all(q_text)[1] for q_text in q_texts]
+
+    rows = [
+        extract_stage1_refusal_features(d_scores, b_scores, c_scores)
+        for d_scores, b_scores, c_scores in zip(
+            dense_scores_list, bm25_scores_list, rerank_scores_list
+        )
+    ]
     matrix = np.vstack(rows)
 
     if features_cache_path is not None:
@@ -617,7 +632,7 @@ def run_recalibrage_refus_cv(
     *,
     candidates: Sequence[RecalibrationCandidate] | None = None,
     reference_label: str | None = None,
-    target_max_faux_refus_pct: float = 5.0,
+    target_max_faux_refus_pct: float = DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT,
     n_splits: int = DEFAULT_N_SPLITS,
     random_state: int = DEFAULT_RANDOM_STATE,
     bootstrap_iterations: int = DEFAULT_BOOTSTRAP_ITERATIONS,
@@ -870,6 +885,7 @@ __all__ = [
     "DEFAULT_ALPHA_GRID",
     "DEFAULT_BOOTSTRAP_ITERATIONS",
     "DEFAULT_C_GRID",
+    "DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT",
     "RecalibrationCandidate",
     "RecalibrationReport",
     "RecalibrationRow",

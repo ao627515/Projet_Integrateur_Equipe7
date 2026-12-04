@@ -24,12 +24,19 @@ from src.retrieval.schemas import load_validation_questions_dto
 
 
 class _DummyRetriever:
-    """Retriever factice déterministe avec compteur d'appels pour tester le cache."""
+    """Retriever factice déterministe avec compteur d'appels et journal pour tester le cache et release()."""
 
-    def __init__(self, name: str, shift: float = 0.0) -> None:
+    def __init__(
+        self,
+        name: str,
+        shift: float = 0.0,
+        event_log: list[str] | None = None,
+    ) -> None:
         self.name = name
         self.shift = shift
         self.calls = 0
+        self.released = 0
+        self._event_log = event_log
         self._nums = list(range(1, 21))
 
     def index(self, articles) -> None:  # pragma: no cover - no-op
@@ -37,6 +44,8 @@ class _DummyRetriever:
 
     def score_all(self, question: str) -> tuple[list[int], np.ndarray]:
         self.calls += 1
+        if self._event_log is not None:
+            self._event_log.append(f"{self.name}:score")
         rng = np.random.default_rng(abs(hash(question)) % (2**31))
         base = rng.uniform(0.1, 0.9, size=len(self._nums)) + self.shift
         return self._nums, np.clip(base, 0.01, 0.99)
@@ -44,6 +53,11 @@ class _DummyRetriever:
     def search(self, question: str, top_k: int = 5) -> SearchResult:
         nums, scores = self.score_all(question)
         return build_search_result(nums, scores, top_k=top_k)
+
+    def release(self) -> None:
+        self.released += 1
+        if self._event_log is not None:
+            self._event_log.append(f"{self.name}:release")
 
 
 def _make_synthetic_validation_set(
@@ -225,9 +239,10 @@ class TestRecalibrageRefus(unittest.TestCase):
 
     def test_features_disk_cache_and_vectorized_bootstrap(self) -> None:
         items, _ = _make_synthetic_validation_set(n_in=10, n_hc=5, n_dt=2)
-        d_ret = _DummyRetriever("dense", shift=0.1)
-        b_ret = _DummyRetriever("bm25", shift=0.0)
-        r_ret = _DummyRetriever("rerank", shift=0.05)
+        events: list[str] = []
+        d_ret = _DummyRetriever("dense", shift=0.1, event_log=events)
+        b_ret = _DummyRetriever("bm25", shift=0.0, event_log=events)
+        r_ret = _DummyRetriever("rerank", shift=0.05, event_log=events)
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cache_file = Path(tmpdir) / "stage1_feats.json"
@@ -237,12 +252,21 @@ class TestRecalibrageRefus(unittest.TestCase):
             calls_after_first = d_ret.calls
             self.assertEqual(mat1.shape, (len(items), 6))
             self.assertEqual(calls_after_first, len(items))
+            self.assertEqual(d_ret.released, 1)
 
-            # 2e appel : doit lire le cache sans rappeler score_all
+            # Vérifie l'ordre séquentiel VRAM : tous les dense:score -> dense:release -> tous les rerank:score
+            release_pos = events.index("dense:release")
+            last_dense_pos = max(i for i, e in enumerate(events) if e == "dense:score")
+            first_rerank_pos = min(i for i, e in enumerate(events) if e == "rerank:score")
+            self.assertLess(last_dense_pos, release_pos)
+            self.assertLess(release_pos, first_rerank_pos)
+
+            # 2e appel : doit lire le cache sans rappeler score_all ni release
             mat2 = compute_stage1_features_matrix(
                 items, d_ret, b_ret, r_ret, features_cache_path=cache_file
             )
             self.assertEqual(d_ret.calls, calls_after_first)
+            self.assertEqual(d_ret.released, 1)
             np.testing.assert_allclose(mat1, mat2)
 
         # Bootstrap vectorisé : 2 faux refus en moins sur 10 dans_le_champ -> -20.0 pts
