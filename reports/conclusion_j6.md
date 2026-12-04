@@ -9,7 +9,7 @@
 - **Recherche sémantique.** Sur les `45` questions aveugles du test, la chaîne retenue dépasse la meilleure référence lexicale (`BM25 enrichi`) de **`+53,3 pts`** de `Succès@5` `[+34,1 ; +71,4]`. La recherche hybride seule (`BM25` + `E5`) apporte déjà `+42,2 pts` `[+25,0 ; +59,2]`.
 - **Cross-Encoder.** Son apport sur l'hybride (`+11,1 pts` `[+0,0 ; +22,7]`) n'est pas significatif.
 - **Une limite à garder en tête.** Ces écarts sont probablement surestimés, car le jeu de questions défavorise les méthodes lexicales (rapport J5 v2, section 3). Ils seront vérifiés au J7 sur de vraies questions d'usagers.
-- **Pas d'alternative plus légère (A3).** Sur la validation (`105` questions aveugles), les modèles plus petits restent loin derrière `multilingual-e5-large` (`63,8 %`) : `mpnet-base-v2` atteint `40,0 %` (`1,0 Go`) et l'hybride `BM25` + `MiniLM-L12-v2` `39,0 %` (`0,22 Go`). Le Cross-Encoder y apporte `+7,6 pts` (`75,2 %` contre `67,6 %` pour l'hybride), un ordre de grandeur cohérent avec le test (PR n° 26, `reports/comparaison_embeddings.md`).
+- **Pas d'alternative plus légère (A3).** Sur la validation (`105` questions aveugles), les modèles plus petits restent loin derrière `multilingual-e5-large` (`63,8 %`) : `mpnet-base-v2` atteint `40,0 %` (`1,0 Go`) et l'hybride `BM25` + `MiniLM-L12-v2` `39,0 %` (`0,22 Go`). Le Cross-Encoder y apporte `+7,6 pts` `[+1,0 ; +14,3]` (`75,2 %` contre `67,6 %` pour l'hybride) : sur ces `105` questions, son gain est cette fois significatif. Sur les `45` questions du test, l'intervalle touchait zéro, faute de questions assez nombreuses (PR n° 26, `reports/comparaison_embeddings.md`).
 
 ## 2. Le gain vaut-il son coût ?
 
@@ -37,7 +37,7 @@
 ## 3. Décision pour le prototype
 
 - **Avec GPU :** on garde la **chaîne complète** (Hybride `BM25 enrichi` + `multilingual-e5-large`, Cross-Encoder `jina-reranker-v2`, refus en cascade avec `claude-haiku-5-5`). C'est la plus performante et son coût reste acceptable.
-- **Sans GPU :** on retire le Cross-Encoder et on garde la **recherche hybride seule**. La perte (`-11,1 pts`) n'est pas significative, la recherche passe d'environ `14 s` à `0,6 s` sur CPU et la licence `MIT` permet un usage commercial.
+- **Sans GPU :** on retire le Cross-Encoder et on garde la **recherche hybride seule**. C'est une vraie perte : environ `8 pts` de `Succès@5` sur la validation (`-7,6 pts` `[-14,3 ; -1,0]`). Nous l'acceptons parce que la recherche passe d'environ `14 s` à `0,6 s` sur CPU et que la licence `MIT` permet un usage commercial.
 - **Filtre de refus amont :** recalibré en validation croisée sur les plis du J4 (A2, PR n° 25), avec `alpha = 0,04`. Les faux refus du premier filtre passent de `6,4 %` à `1,4 %` `[0,0 ; 3,6]` (`-5,0 pts` `[-8,9 ; -1,5]`), et le refus hors champ de ce filtre passe de `37,1 %` à `31,4 %`. La règle automatique retenait `0,05` : `0,04` a été choisi après lecture des intervalles de confiance. Ces chiffres sont mesurés sur les données qui ont servi au réglage, donc optimistes ; ils seront confirmés au J7 sur de vraies questions d'usagers.
 - **Hors périmètre du prototype :** le reranker `jina-reranker-v2` est sous licence non commerciale. Un passage en production demanderait un autre reranker ou une licence commerciale.
 
