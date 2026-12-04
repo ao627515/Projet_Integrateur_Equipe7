@@ -48,7 +48,7 @@
 | :--- | :--- |
 | `id`, `split`, `famille_id`, `strate`, `statut_champ`, `registre`, `persona` | Métadonnées figées du jeu (le `split` est déduit des IDs de `validation.json` sans ouvrir `test.json`). |
 | `origine_initiale` | Étiquette d'origine présente dans `jeu_evaluation_270.json` (`aveugle` ou `equipe`). |
-| `origine_reetiquetee` | Nouvelle étiquette auditée : `externe_reel` (vrai utilisateur externe), `equipe_aveugle` (membre équipe sans texte), `equipe_assistee_ia` (brouillon/reformulation assistée par IA), ou `equipe_avec_texte` (rédigée avec le Code sous les yeux). |
+| `origine_reetiquetee` | Nouvelle étiquette auditée. **Valeur appliquée aux 270 questions le 04/12/2026 : `generee_ia_relue`** (générée par la chaîne d'agents IA, relue par l'équipe, validée par la juriste). Valeurs prévues pour d'autres cas : `externe_reel` (vrai utilisateur externe), `equipe_aveugle` (membre équipe sans texte), `equipe_assistee_ia` (brouillon/reformulation assistée par IA), ou `equipe_avec_texte` (rédigée avec le Code sous les yeux). |
 | `mode_collecte` | Canal utilisé (`whatsapp`, `formulaire`, `entretien`, `redaction_equipe`, `generation_ia`). |
 | `outil_ia_utilise` | `aucun` ou nom de l'outil (ex. `Claude`, `ChatGPT`). |
 | `auteur_ou_source` | Initiales du contributeur ou profil anonymisé (`externe_01`, `TF`, `AC`, `AAO`). |
