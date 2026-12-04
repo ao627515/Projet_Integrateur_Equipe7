@@ -39,6 +39,9 @@ dev = [
     "ipykernel>=7.4.0",
     "python-docx>=1.2.0",
 ]
+finetune = [
+    "sentence-transformers>=3.0.0",
+]
 gpu = [
     "onnxruntime-gpu>=1.20.0",
     "nvidia-cublas>=13.0.0,<14.0.0",
