@@ -94,5 +94,28 @@ class SemanticRetriever:
         if callable(rel):
             rel()
 
+    def export_embeddings(self) -> tuple[list[int], np.ndarray]:
+        """Exporte les numéros d'articles et la matrice d'embeddings encodée."""
+        if self._doc_matrix is None:
+            raise RuntimeError(
+                "SemanticRetriever ne contient aucun embedding : appelez .index(articles) d'abord."
+            )
+        return list(self._art_nums), np.array(self._doc_matrix, dtype=np.float32, copy=True)
+
+    def load_precomputed_embeddings(
+        self, art_nums: Sequence[int], doc_matrix: np.ndarray
+    ) -> None:
+        """Charge une matrice d'embeddings pré-calculée sans ré-encoder les articles."""
+        matrix = np.asarray(doc_matrix, dtype=np.float32)
+        if matrix.ndim != 2 or matrix.shape[0] == 0:
+            raise ValueError("La matrice d'embeddings pré-calculée doit être 2D et non vide.")
+        if len(art_nums) != int(matrix.shape[0]):
+            raise ValueError(
+                f"Incohérence d'index : {len(art_nums)} numéros pour {matrix.shape[0]} vecteurs."
+            )
+        self._art_nums = [int(n) for n in art_nums]
+        self._doc_matrix = matrix
+        self._query_cache.clear()
+
 
 __all__ = ["SemanticRetriever"]
