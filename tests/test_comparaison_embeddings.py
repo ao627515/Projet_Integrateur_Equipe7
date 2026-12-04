@@ -191,10 +191,17 @@ class TestComparaisonEmbeddings(unittest.TestCase):
         self.assertTrue(MODEL_CARDS["emb_minilm"].usage_commercial)
         self.assertEqual(MODEL_CARDS["emb_minilm"].licence, "Apache-2.0")
         self.assertTrue(MODEL_CARDS["emb_mpnet"].usage_commercial)
+        self.assertTrue(MODEL_CARDS["emb_e5_small"].usage_commercial)
+        self.assertEqual(MODEL_CARDS["emb_e5_small"].licence, "MIT")
         self.assertTrue(MODEL_CARDS["emb_e5_large"].usage_commercial)
         self.assertEqual(MODEL_CARDS["emb_e5_large"].licence, "MIT")
         self.assertFalse(MODEL_CARDS["hybride_e5_jina"].usage_commercial)
         self.assertIn("CC-BY-NC", MODEL_CARDS["hybride_e5_jina"].licence)
+        for sid, card in MODEL_CARDS.items():
+            self.assertTrue(card.donnees_entrainement, msg=f"donnees_entrainement manquant pour {sid}")
+            self.assertTrue(card.parametres, msg=f"parametres manquant pour {sid}")
+            self.assertTrue(card.version_legere, msg=f"version_legere manquant pour {sid}")
+            self.assertTrue(card.model_card_url, msg=f"model_card_url manquant pour {sid}")
 
     def test_bootstrap_paired_delta_deterministic(self) -> None:
         items = _sample_validation()
@@ -283,6 +290,10 @@ class TestComparaisonEmbeddings(unittest.TestCase):
 
             md_text = md_path.read_text(encoding="utf-8")
             self.assertIn("Comparaison des modèles de plongements pré-entraînés contre BM25", md_text)
+            self.assertIn("Fiches détaillées par modèle", md_text)
+            self.assertIn("https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", md_text)
+            self.assertIn("Données d'entraînement", md_text)
+            self.assertIn("Version plus légère / alternative", md_text)
             self.assertIn("camembert-base", md_text)
             self.assertNotIn("§", md_text)
             self.assertNotIn("§", csv_path.read_text(encoding="utf-8"))

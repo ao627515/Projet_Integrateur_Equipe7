@@ -45,6 +45,11 @@ DEFAULT_QA_REPORT_PATH: Path = SCRATCH_DIR / "rapport_qa.md"
 DEFAULT_EMBEDDING_BENCHMARK_CSV_PATH: Path = REPORTS_DIR / "comparaison_embeddings.csv"
 DEFAULT_EMBEDDING_BENCHMARK_JSON_PATH: Path = REPORTS_DIR / "comparaison_embeddings.json"
 DEFAULT_EMBEDDING_BENCHMARK_MD_PATH: Path = REPORTS_DIR / "comparaison_embeddings.md"
+DEFAULT_AFFINAGE_CSV_PATH: Path = REPORTS_DIR / "affinage_embeddings.csv"
+DEFAULT_AFFINAGE_JSON_PATH: Path = REPORTS_DIR / "affinage_embeddings.json"
+DEFAULT_AFFINAGE_MD_PATH: Path = REPORTS_DIR / "affinage_embeddings.md"
+DEFAULT_AFFINAGE_FIG_PATH: Path = FIGURES_DIR / "affinage_courbes_perte.png"
+DEFAULT_AFFINAGE_CHECKPOINTS_DIR: Path = PROJECT_ROOT / "models" / "checkpoints_affinage"
 
 
 def assert_not_test_dataset(path: Path) -> None:
