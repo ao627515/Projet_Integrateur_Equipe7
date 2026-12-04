@@ -1,63 +1,121 @@
-# Rapport d'évaluation finale sur le jeu de test
+# Rapport d'évaluation intermédiaire sur le jeu de test (v2)
 
-Ce rapport présente les résultats officiels du passage unique de notre assistant documentaire, dédié à la *loi n° 013-2026/ALP portant Code du travail au Burkina Faso* (`441` articles), sur le jeu de test (`81` questions). Les seuils fixés avant le test dans `docs/protocole_evaluation.md` sont conservés tels quels. Le détail complet figure dans `reports/analyse_erreurs_test.md`.
+Ce rapport présente le passage unique de notre assistant documentaire sur le jeu de test (`81` questions). L'assistant porte sur la *loi n° 013-2026/ALP portant Code du travail au Burkina Faso* (`441` articles). Les seuils fixés avant le test dans `docs/protocole_evaluation.md` sont conservés. Le détail figure dans `reports/analyse_erreurs_test.md`.
+
+**Ce qui change dans la version 2 (J6) :**
+- le titre devient « évaluation intermédiaire » ;
+- le gain est aussi mesuré contre la **meilleure référence lexicale** (`BM25 enrichi`), pas seulement contre la plus faible ;
+- une section décrit la **limite liée à la construction du jeu** ;
+- la part des réponses au-delà de `10 s` est ajoutée.
+
+Le test **n'a pas été relancé** : tous les chiffres nouveaux sont recalculés à partir de `reports/resultats_test_par_question.csv`.
 
 ## 1. Système évalué et protocole
 
-Le système a été entièrement figé sur `validation.json` (`189` questions) avant d'ouvrir `test.json`. La **recherche en deux étages** présélectionne `15` articles par fusion pondérée (`BM25 enrichi` `0,1` et `multilingual-e5-large` `0,9`), puis un **Cross-Encoder** (`jina-reranker-v2-base-multilingual`) les reclasse pour garder le top-5. Le **refus en cascade** combine un filtre logistique amont (`6` signaux de scores) et le modèle de langage `claude-haiku-5-5` (prompt `v1.1`, température `0`), qui répond, refuse ou demande une précision.
+Le système a été figé sur `validation.json` (`189` questions) avant l'ouverture de `test.json`.
 
-Le jeu de test compte `60` questions dans le champ (`45` rédigées à l'aveugle, indicateur principal, et `15` par l'équipe), `15` hors champ, `6` en zone de doute et `16` paires de reformulations. Le passage unique a eu lieu le `01/12/2026` (`commit 89e1294`, `779,8 s`, `0,0621 $`, `0` réponse dégradée). Les intervalles de confiance à `95 %` (IC 95 %) proviennent d'un bootstrap apparié tiré par familles de questions (`10 000` tirages) : un écart est significatif si son IC exclut `0`.
+- **Recherche en deux étages.** Une fusion pondérée (`BM25 enrichi` `0,1` + `multilingual-e5-large` `0,9`) présélectionne `15` articles. Un Cross-Encoder (`jina-reranker-v2-base-multilingual`) garde ensuite les `5` meilleurs.
+- **Refus en cascade.** Un filtre logistique amont (`6` signaux de scores) s'appuie sur le modèle `claude-haiku-5-5` (prompt `v1.1`, température `0`), qui répond, refuse ou demande une précision.
 
-## 2. Résultats de recherche (`n = 60`)
+Le test compte :
+- `60` questions dans le champ, dont `45` étiquetées « aveugle » et `15` « équipe » ;
+- `15` questions hors champ ;
+- `6` questions en zone de doute ;
+- `16` paires de reformulations.
 
-`Succès@5` mesure la présence de l'article principal dans le top-5 et `Rappel@5` la part des articles attendus retrouvés.
+Passage unique le `01/12/2026` : `commit 89e1294`, `779,8 s`, `0,0621 $`, `0` réponse dégradée.
+
+Les intervalles de confiance à `95 %` (IC 95 %) viennent d'un bootstrap apparié tiré par familles de questions (`10 000` tirages, graine `42`). Un écart est significatif si son IC exclut `0`.
+
+## 2. Résultats de recherche
+
+`Succès@5` vaut 1 si l'article principal est dans le top-5. `Rappel@5` est la part des articles attendus retrouvés dans le top-5.
 
 | Système | `Succès@5` aveugle (`n = 45`) | `Rappel@5` aveugle | `Succès@5` global (`n = 60`) | `Rappel@5` global |
 | :--- | :---: | :---: | :---: | :---: |
-| BM25 brut *(référence)* | `13,3 %` | `12,2 %` | `15,0 %` | `14,2 %` |
+| BM25 brut | `13,3 %` | `12,2 %` | `15,0 %` | `14,2 %` |
 | TF-IDF brut | `13,3 %` | `13,3 %` | `15,0 %` | `15,0 %` |
-| BM25 enrichi | `15,6 %` | `13,3 %` | `16,7 %` | `15,6 %` |
+| BM25 enrichi *(meilleure référence lexicale)* | `15,6 %` | `13,3 %` | `16,7 %` | `15,6 %` |
 | Hybride (`BM25` + `E5`) | `57,8 %` | `51,1 %` | `61,7 %` | `53,3 %` |
 | **Chaîne retenue** (Hybride + Cross-Encoder) | **`68,9 %`** | **`57,0 %`** | **`66,7 %`** | **`55,3 %`** |
 
-| Comparaison (aveugle, `n = 45`) | Écart `Succès@5` [IC 95 %] | Écart `Rappel@5` [IC 95 %] | Verdict |
-| :--- | :---: | :---: | :--- |
-| Chaîne retenue vs BM25 brut | **`+55,6 pts`** `[+36,7 ; +74,4]` | **`+44,8 pts`** `[+34,1 ; +56,4]` | Significatif |
-| Hybride vs BM25 brut | `+44,4 pts` `[+27,3 ; +62,2]` | `+38,9 pts` `[+25,8 ; +52,6]` | Significatif |
-| Chaîne retenue vs Hybride | `+11,1 pts` `[+0,0 ; +22,7]` | `+5,9 pts` `[-4,9 ; +17,1]` | Non significatif |
+**Choix de la référence.** `BM25 enrichi` est la meilleure méthode lexicale en validation croisée (`Succès@5` aveugle `29,8 % ± 9,1`, journal du `01/12/2026`). C'est donc la référence la plus exigeante pour juger le gain. Le BM25 brut reste affiché comme référence officielle du protocole.
 
-La cible du protocole (`≥ +10 pts` sur BM25 avec un IC strictement positif) est largement atteinte, sur les `45` questions aveugles comme sur les `60` questions (`+51,7 pts` `[+36,7 ; +67,2]`). Les gains face à TF-IDF et BM25 enrichi sont du même ordre (`+53` à `+56 pts`, IC `> 0`). L'essentiel du gain vient du passage à la recherche hybride : l'apport du Cross-Encoder n'est pas statistiquement établi sur le test.
+| Comparaison | Écart `Succès@5` [IC 95 %] | Écart `Rappel@5` [IC 95 %] | Verdict |
+| :--- | :---: | :---: | :--- |
+| **Chaîne vs BM25 enrichi**, aveugle (`n = 45`) | **`+53,3 pts`** `[+34,1 ; +71,4]` | **`+43,7 pts`** `[+31,5 ; +55,7]` | Significatif |
+| Chaîne vs BM25 enrichi, global (`n = 60`) | `+50,0 pts` `[+33,9 ; +65,5]` | `+39,7 pts` `[+29,2 ; +50,5]` | Significatif |
+| Hybride vs BM25 enrichi, aveugle | `+42,2 pts` `[+25,0 ; +59,2]` | `+37,8 pts` `[+22,9 ; +52,8]` | Significatif |
+| Chaîne vs BM25 brut, aveugle | `+55,6 pts` `[+36,7 ; +74,4]` | `+44,8 pts` `[+34,1 ; +56,4]` | Significatif |
+| Chaîne vs Hybride, aveugle | `+11,1 pts` `[+0,0 ; +22,7]` | `+5,9 pts` `[-4,9 ; +17,1]` | Non significatif |
+
+Face à la meilleure référence lexicale, l'écart reste large et son IC exclut nettement `0`. L'essentiel du gain vient de la recherche sémantique (hybride). L'apport du Cross-Encoder n'est pas établi sur le test.
+
+**Prudence sur l'ampleur du gain.** Deux éléments invitent à lire ces écarts comme un **maximum** plutôt que comme une mesure exacte :
+- `BM25 enrichi` passe de `29,8 %` en validation à `15,6 %` sur le test, une chute que l'on explique en annexe (tâche B2) ;
+- la construction du jeu défavorise les méthodes lexicales (section 3).
 
 *Figure associée : `reports/figures/fig_bootstrap_gains_test.png`.*
 
-## 3. Refus hors champ, faux refus et zone de doute (`n = 81`)
+## 3. Limite liée à la construction du jeu de questions
+
+> Les questions étiquetées « aveugle » devaient venir d'un formulaire anonyme rempli par des personnes n'ayant pas lu la loi. Le formulaire a reçu très peu de réponses. Pour tenir les délais, l'équipe a produit la majorité des questions avec **Google Gemini**, puis les a toutes relues et reformulées, et a ajouté les réponses du formulaire au fil de leur arrivée. Une fois la génération terminée, le formulaire n'a plus été relancé. La méthode de génération (fiches de faits sans vocabulaire juridique, rédaction séparée par registre, contrôles anti-fuite lexicale) est décrite dans `docs/conception_jeu_evaluation.md` ; les échanges bruts avec Gemini n'ont pas été archivés. L'étiquette d'origine est corrigée dans `data/processed/origine_questions.csv` (tâche B1).
+
+Conséquences pour la lecture des résultats :
+- **L'indicateur « aveugle » n'est pas démontré.** Certaines questions reprennent la formulation de leur article : `Q014`, `Q106`, `Q145` et `Q244` reprennent les articles `318`, `326`, `312` et `185`. L'indicateur mesure donc des questions rédigées en connaissant la loi, pas de vraies questions d'usagers.
+- **Le biais joue contre le lexical.** Le jeu a été construit pour limiter les reprises de mots de la loi : au plus `30 %` de mots communs avec les articles attendus, et durcissement des consignes si BM25 dépassait `65 %` de `Succès@5` sur le pilote (`docs/conception_jeu_evaluation.md`, section 2.2). Cela pénalise BM25 et TF-IDF par construction et gonfle l'écart avec les méthodes sémantiques.
+- **Ce que nous faisons pour le J7.** Nous constituons un petit lot de **vraies questions d'usagers**, recueillies auprès de personnes extérieures et jamais consultées avant l'évaluation finale (tâche B7). C'est sur ce lot que le gain sera confirmé ou corrigé.
+
+## 4. Refus hors champ, faux refus et zone de doute (`n = 81`)
 
 Toute décision autre que `repondre` compte comme un refus.
 
 | Étape évaluée | Refus hors champ (`n = 15`, cible `≥ 80 %`) | Faux refus (`n = 60`, cible `≤ 10 %`) | Prudence doute (`n = 6`) | `AUC-ROC` amont |
 | :--- | :---: | :---: | :---: | :---: |
 | Filtre amont seul | `46,7 %` `[20,0 ; 73,3]` | `6,7 %` `[1,5 ; 13,7]` | `33,3 %` | `0,739` `[0,568 ; 0,888]` |
-| **Cascade complète** | **`86,7 %`** `[66,7 ; 100]` | **`13,3 %`** `[5,4 ; 22,4]` | **`83,3 %`** | `0,739` `[0,568 ; 0,888]` |
+| **Cascade complète** | **`86,7 %`** `[66,7 ; 100]` | **`13,3 %`** `[5,4 ; 22,4]` | **`83,3 %`** | `0,739` |
 
-Le vérificateur LLM fait passer le refus des questions hors champ de `7/15` à `13/15`. Avec seulement `15` questions, le dépassement de la cible de `80 %` n'est toutefois pas statistiquement établi. Les faux refus (`8/60`) dépassent le seuil de `10 %`, sans que l'écart soit significatif ; ils se répartissent en `4` refus du filtre amont alors que le bon article était trouvé (rang 1 pour `3` d'entre eux) et `4` refus du LLM sur des questions dont l'article principal manquait dans le top-15. Le LLM ne refuse jamais à tort quand l'article principal lui est fourni (`0` sur `36` questions). Deux questions hors champ passent (`Q108`, agent public, et `Q171`, indemnisation CNSS) et `5` questions de doute sur `6` évitent une réponse directe (`1` clarification, `4` refus).
+**Refus hors champ.** Le vérificateur LLM fait passer les refus hors champ de `7/15` à `13/15`. Avec `15` questions, le dépassement de la cible n'est pas établi statistiquement. Deux questions hors champ passent quand même : `Q108` (agent public) et `Q171` (indemnisation CNSS).
+
+**Faux refus.** Les faux refus (`8/60`, soit `13,3 %`) **dépassent la cible de `10 %`**. Ils ont deux causes, à parts égales :
+- `4` refus du filtre amont alors que le bon article était trouvé ;
+- `4` refus du LLM sur des questions dont l'article principal manquait dans le top-15.
+
+Le LLM ne refuse jamais à tort quand l'article principal lui est fourni (`0/36`). Le filtre amont a depuis été recalibré en validation croisée sur la validation (tâche A2, PR n° 25) avec `alpha = 0,04` : ses faux refus passent de `6,4 %` à `1,4 %` `[0,0 ; 3,6]` (`-5,0 pts` `[-8,9 ; -1,5]`). Ces chiffres sont mesurés sur les données de réglage, donc optimistes ; ils seront confirmés au J7.
 
 *Figure associée : `reports/figures/fig_test_refus_cascade.png`.*
 
-## 4. Analyse des erreurs (synthèse)
+## 5. Fidélité des réponses, latence et coût
 
-- **Registre de langue :** le registre soutenu reste le plus difficile (`Succès@5 = 50,0 %`, `n = 14`) contre `76,9 %` pour le registre populaire.
-- **Étages de recherche :** `13/60` articles principaux sont absents du top-15 initial, principal frein ; le Cross-Encoder apporte `7` gains et `4` régressions.
+**Fidélité.** Le contrôle automatique ne trouve **aucune citation inventée** : sur les `68` appels LLM, tous les articles cités font partie du top-5 fourni. Ce contrôle ne dit pas si la réponse est juste sur le fond. L'**audit manuel** porte sur `30` réponses du test et `30` de la validation (`reports/audit_fidelite_test_30.csv`), dont `10` en double annotation (accord sur les verdicts : `100 %`, kappa `1,0`). Sur le test, **`60,0 %`** des réponses sont fidèles (`18/30`), pour une cible de `85 %` ; aucun nombre n'est faux et le prompt est entièrement respecté dans `93,3 %` des cas. La validation donne `63,3 %` (`19/30`). La cause principale est la recherche : la plupart des réponses incomplètes manquent un article attendu absent des 5 articles fournis (`reports/audit_fidelite_test_30_bilan.json`, tâche B4). La relecture de `10` fiches par la juriste est en cours.
+
+**Latence de bout en bout** (`n = 81`, avec LLM) :
+
+| Moyenne | Médiane | P95 | Réponses `> 10 s` |
+| :---: | :---: | :---: | :---: |
+| `7,98 s` | `7,00 s` | `20,9 s` | **`12,3 %`** (`10/81`) |
+
+La moyenne respecte la cible de `10 s`, mais une réponse sur huit la dépasse. La recherche seule prend en moyenne `2,1 s`. Le reste vient de l'appel au LLM.
+
+**Coût de l'API.** Le test a utilisé `68` appels LLM : `162 104` jetons en entrée et `91 799` en sortie, soit `0,0621 $`. Cela fait environ **`0,077 $` pour `100` questions**. La mesure détaillée sur machine locale est dans `src/evaluation/couts.py` (tâche A4).
+
+## 6. Analyse des erreurs (synthèse)
+
+- **Registre de langue :** le registre soutenu reste le plus difficile (`Succès@5 = 50,0 %`, `n = 14`), contre `76,9 %` pour le registre populaire.
+- **Étages de recherche :** `13/60` articles principaux sont absents du top-15 initial, ce qui est le principal frein. Le Cross-Encoder apporte `7` gains et `4` régressions.
 - **Reformulations :** sur les `16` paires, `7` réussissent sur les deux versions, `5` sont instables et `4` échouent deux fois.
 
-## 5. Bilan face aux critères du protocole
+## 7. Bilan face aux critères du protocole
 
-| Critère | Objectif | Résultat officiel | Statut |
+| Critère | Objectif | Résultat | Statut |
 | :--- | :--- | :--- | :--- |
-| Recherche (aveugle, `n = 45`) | `≥ +10 pts` vs BM25, IC `> 0` | `+55,6 pts` `[+36,7 ; +74,4]` en `Succès@5` | **Atteint** |
-| Refus hors champ (`n = 15`) | `≥ 80 %` | `86,7 %` `[66,7 ; 100]` | **Atteint** (non établi, `n = 15`) |
-| Faux refus (`n = 60`) | `≤ 10 %` | `13,3 %` `[5,4 ; 22,4]` | **Non atteint** (écart non significatif) |
+| Recherche vs BM25 brut (aveugle) | `≥ +10 pts`, IC `> 0` | `+55,6 pts` `[+36,7 ; +74,4]` | **Atteint** |
+| Recherche vs BM25 enrichi (aveugle) | `≥ +10 pts`, IC `> 0` | `+53,3 pts` `[+34,1 ; +71,4]` | **Atteint**, ampleur probablement surestimée (section 3) |
+| Refus hors champ (`n = 15`) | `≥ 80 %` | `86,7 %` `[66,7 ; 100]` | **Atteint**, non établi statistiquement |
+| Faux refus (`n = 60`) | `≤ 10 %` | `13,3 %` `[5,4 ; 22,4]` | **Non atteint** sur le test ; filtre recalibré au J6 (A2), à confirmer au J7 |
 | Zone de doute (`n = 6`) | Prudence | `83,3 %` (`5/6`) | **Partiel** |
-| Citations inventées (`68` appels LLM) | `0 %` | `0,0 %` | **Atteint** |
-| Latence moyenne | `< 10 s` | `7,98 s` (médiane `7,00 s`, P95 `20,9 s`) | **Atteint** |
+| Citations inventées (`68` appels) | `0 %` | `0,0 %` | **Atteint** |
+| Réponses fidèles (audit manuel, `n = 30`) | `≥ 85 %` | `60,0 %` (`18/30`) ; `0 %` d'erreur sur les nombres | **Non atteint** |
+| Latence | moyenne `< 10 s` | `7,98 s` ; `12,3 %` des réponses `> 10 s` | **Atteint en moyenne**, queue lente |
 
-Les principales limites sont la couverture de recherche (registre soutenu, articles absents du top-15), les faux refus du filtre amont et la faible taille des strates hors champ et doute. Les prochaines étapes sont l'audit manuel de fidélité sur au moins `30` réponses, le prototype web léger et l'essai auprès d'au moins `10` testeurs.
+**Conclusion intermédiaire.** La chaîne retenue dépasse nettement toutes les références lexicales, mais le jeu de questions surestime probablement l'écart. Le gain sera vérifié sur de vraies questions d'usagers au J7. Restent ouverts : les faux refus au-dessus de `10 %` (filtre recalibré, à confirmer), la fidélité de fond des réponses (`60 %` contre `85 %` visés, surtout faute d'articles complémentaires dans le top-5) et la latence des réponses les plus lentes.
