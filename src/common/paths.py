@@ -13,7 +13,15 @@ FIGURES_DIR: Path = REPORTS_DIR / "figures"
 DOCS_DIR: Path = PROJECT_ROOT / "docs"
 SCRATCH_DIR: Path = PROJECT_ROOT / "scratch"
 LOGS_DIR: Path = PROJECT_ROOT / "logs"
+CONFIG_DIR: Path = PROJECT_ROOT / "config"
+MODELS_DIR: Path = PROJECT_ROOT / "models"
 EMBEDDING_CACHE_DIR: Path = PROJECT_ROOT / ".cache" / "fastembed"
+
+DEFAULT_PROTOTYPE_CONFIG_PATH: Path = CONFIG_DIR / "prototype_config.json"
+DEFAULT_ARTICLES_INDEX_PATH: Path = MODELS_DIR / "articles_index.npz"
+DEFAULT_STAGE1_MODEL_PATH: Path = MODELS_DIR / "stage1_refusal.json"
+DEFAULT_MODEL_CARD_PATH: Path = MODELS_DIR / "fiche_modele.json"
+DEFAULT_APP_LOG_PATH: Path = LOGS_DIR / "app.jsonl"
 
 DEFAULT_PDF_ADOBE_PATH: Path = RAW_DATA_DIR / "decret_no2026-0613_code_du_travail_new.pdf"
 DEFAULT_PDF_SCAN_PATH: Path = (
