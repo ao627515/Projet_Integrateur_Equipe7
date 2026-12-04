@@ -112,5 +112,5 @@ La **loi n° 013-2026/ALP** est un texte officiel public librement réutilisable
 | Pseudonymisation / anonymisation appliquée ? | **Oui** | Collecte anonyme sans table de correspondance et résultats d'essai agrégés. |
 | Données sensibles absentes ? | **Oui** | Aucune donnée de santé, opinion, appartenance syndicale nominative ou biométrie collectée. |
 | Données personnelles exclues de Git (`.gitignore`) ? | **Oui** | `.env`, `scratch/` et dossiers privés exclus par `.gitignore` ; 0 détection PII sur toute la documentation. |
-| Exclues des services hébergés à l'étranger ? | **Oui** | Avertissement anti-saisie de données personnelles avant appel API LLM externe + mode local sans LLM. |
+| Exclues des services hébergés à l'étranger ? | **Non** | Le 2e filtre appelle l'API `claude-haiku-5-5`, hébergée hors du Burkina Faso. Mesures prises : avertissement avant la saisie (« ne saisissez ni nom, ni numéro, ni information personnelle ») ; aucun champ personnel demandé ; aucune requête conservée ; mode dégradé 100 % local « articles seulement », sans appel à l'API. |
 | Suppression prévue en fin d'utilisation ? | **Oui** | Aucune requête ni coordonnée testeur conservée après synthèse anonyme. |
