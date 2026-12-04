@@ -59,12 +59,11 @@ Face à la meilleure référence lexicale, l'écart reste large et son IC exclut
 
 ## 3. Limite liée à la construction du jeu de questions
 
-> **[À VALIDER EN ÉQUIPE avant dépôt : formulation de l'origine des questions, tâche B1]**
-> Les questions étiquetées « aveugle » devaient venir d'un formulaire anonyme rempli par des personnes n'ayant pas lu la loi. Le formulaire a reçu peu de réponses. Pour tenir les délais, l'équipe a produit la majorité des questions avec un outil d'IA générative, puis les a relues, et a ajouté les réponses du formulaire au fil de leur arrivée. L'étiquette d'origine est en cours de correction dans `origine_questions.csv`.
+> Les questions étiquetées « aveugle » devaient venir d'un formulaire anonyme rempli par des personnes n'ayant pas lu la loi. Le formulaire a reçu très peu de réponses. Pour tenir les délais, l'équipe a produit la majorité des questions avec **Google Gemini**, puis les a toutes relues et reformulées, et a ajouté les réponses du formulaire au fil de leur arrivée. Une fois la génération terminée, le formulaire n'a plus été relancé. La méthode de génération (fiches de faits sans vocabulaire juridique, rédaction séparée par registre, contrôles anti-fuite lexicale) est décrite dans `docs/conception_jeu_evaluation.md` ; les échanges bruts avec Gemini n'ont pas été archivés. L'étiquette d'origine est corrigée dans `data/processed/origine_questions.csv` (tâche B1).
 
 Conséquences pour la lecture des résultats :
 - **L'indicateur « aveugle » n'est pas démontré.** Certaines questions reprennent la formulation de leur article : `Q014`, `Q106`, `Q145` et `Q244` reprennent les articles `318`, `326`, `312` et `185`. L'indicateur mesure donc des questions rédigées en connaissant la loi, pas de vraies questions d'usagers.
-- **Le biais joue contre le lexical.** Le jeu a été contrôlé pour limiter les reprises de mots de la loi (contrôle des fuites lexicales). Cela pénalise BM25 et TF-IDF par construction et gonfle l'écart avec les méthodes sémantiques.
+- **Le biais joue contre le lexical.** Le jeu a été construit pour limiter les reprises de mots de la loi : au plus `30 %` de mots communs avec les articles attendus, et durcissement des consignes si BM25 dépassait `65 %` de `Succès@5` sur le pilote (`docs/conception_jeu_evaluation.md`, section 2.2). Cela pénalise BM25 et TF-IDF par construction et gonfle l'écart avec les méthodes sémantiques.
 - **Ce que nous faisons pour le J7.** Nous constituons un petit lot de **vraies questions d'usagers**, recueillies auprès de personnes extérieures et jamais consultées avant l'évaluation finale (tâche B7). C'est sur ce lot que le gain sera confirmé ou corrigé.
 
 ## 4. Refus hors champ, faux refus et zone de doute (`n = 81`)
@@ -82,13 +81,13 @@ Toute décision autre que `repondre` compte comme un refus.
 - `4` refus du filtre amont alors que le bon article était trouvé ;
 - `4` refus du LLM sur des questions dont l'article principal manquait dans le top-15.
 
-Le LLM ne refuse jamais à tort quand l'article principal lui est fourni (`0/36`). Un recalibrage du filtre amont en validation croisée est en cours (tâche A2). S'il n'atteint pas `10 %`, le filtre actuel sera conservé et l'écart restera signalé.
+Le LLM ne refuse jamais à tort quand l'article principal lui est fourni (`0/36`). Le filtre amont a depuis été recalibré en validation croisée sur la validation (tâche A2, PR n° 25) avec `alpha = 0,04` : ses faux refus passent de `6,4 %` à `1,4 %` `[0,0 ; 3,6]` (`-5,0 pts` `[-8,9 ; -1,5]`). Ces chiffres sont mesurés sur les données de réglage, donc optimistes ; ils seront confirmés au J7.
 
 *Figure associée : `reports/figures/fig_test_refus_cascade.png`.*
 
 ## 5. Fidélité des réponses, latence et coût
 
-**Fidélité.** Le contrôle automatique ne trouve **aucune citation inventée** : sur les `68` appels LLM, tous les articles cités font partie du top-5 fourni. Ce contrôle ne dit pas si la réponse est juste sur le fond. L'**audit manuel** porte sur `30` réponses du test et `30` de la validation (`reports/audit_fidelite_test_30.csv`), dont `10` en double annotation et `10` relues par la juriste. La grille est prête et l'annotation est en cours (tâche B4). Ses résultats et l'accord entre annotateurs seront joints au J6.
+**Fidélité.** Le contrôle automatique ne trouve **aucune citation inventée** : sur les `68` appels LLM, tous les articles cités font partie du top-5 fourni. Ce contrôle ne dit pas si la réponse est juste sur le fond. L'**audit manuel** porte sur `30` réponses du test et `30` de la validation (`reports/audit_fidelite_test_30.csv`), dont `10` en double annotation (accord sur les verdicts : `100 %`, kappa `1,0`). Sur le test, **`60,0 %`** des réponses sont fidèles (`18/30`), pour une cible de `85 %` ; aucun nombre n'est faux et le prompt est entièrement respecté dans `93,3 %` des cas. La validation donne `63,3 %` (`19/30`). La cause principale est la recherche : la plupart des réponses incomplètes manquent un article attendu absent des 5 articles fournis (`reports/audit_fidelite_test_30_bilan.json`, tâche B4). La relecture de `10` fiches par la juriste est en cours.
 
 **Latence de bout en bout** (`n = 81`, avec LLM) :
 
@@ -113,9 +112,10 @@ La moyenne respecte la cible de `10 s`, mais une réponse sur huit la dépasse. 
 | Recherche vs BM25 brut (aveugle) | `≥ +10 pts`, IC `> 0` | `+55,6 pts` `[+36,7 ; +74,4]` | **Atteint** |
 | Recherche vs BM25 enrichi (aveugle) | `≥ +10 pts`, IC `> 0` | `+53,3 pts` `[+34,1 ; +71,4]` | **Atteint**, ampleur probablement surestimée (section 3) |
 | Refus hors champ (`n = 15`) | `≥ 80 %` | `86,7 %` `[66,7 ; 100]` | **Atteint**, non établi statistiquement |
-| Faux refus (`n = 60`) | `≤ 10 %` | `13,3 %` `[5,4 ; 22,4]` | **Non atteint** (recalibrage en cours) |
+| Faux refus (`n = 60`) | `≤ 10 %` | `13,3 %` `[5,4 ; 22,4]` | **Non atteint** sur le test ; filtre recalibré au J6 (A2), à confirmer au J7 |
 | Zone de doute (`n = 6`) | Prudence | `83,3 %` (`5/6`) | **Partiel** |
-| Citations inventées (`68` appels) | `0 %` | `0,0 %` | **Atteint** (fidélité de fond : audit en cours) |
+| Citations inventées (`68` appels) | `0 %` | `0,0 %` | **Atteint** |
+| Réponses fidèles (audit manuel, `n = 30`) | `≥ 85 %` | `60,0 %` (`18/30`) ; `0 %` d'erreur sur les nombres | **Non atteint** |
 | Latence | moyenne `< 10 s` | `7,98 s` ; `12,3 %` des réponses `> 10 s` | **Atteint en moyenne**, queue lente |
 
-**Conclusion intermédiaire.** La chaîne retenue dépasse nettement toutes les références lexicales, mais le jeu de questions surestime probablement l'écart. Le gain sera vérifié sur de vraies questions d'usagers au J7. Restent ouverts : les faux refus au-dessus de `10 %`, la fidélité de fond des réponses et la latence des réponses les plus lentes.
+**Conclusion intermédiaire.** La chaîne retenue dépasse nettement toutes les références lexicales, mais le jeu de questions surestime probablement l'écart. Le gain sera vérifié sur de vraies questions d'usagers au J7. Restent ouverts : les faux refus au-dessus de `10 %` (filtre recalibré, à confirmer), la fidélité de fond des réponses (`60 %` contre `85 %` visés, surtout faute d'articles complémentaires dans le top-5) et la latence des réponses les plus lentes.
