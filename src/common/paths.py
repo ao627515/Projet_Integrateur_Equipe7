@@ -34,6 +34,9 @@ DEFAULT_STAGE1_FEATURES_CACHE_PATH: Path = SCRATCH_DIR / "stage1_validation_feat
 DEFAULT_LLM_AUDIT_PATH: Path = REPORTS_DIR / "llm_audit.jsonl"
 DEFAULT_LLM_LOG_PATH: Path = LOGS_DIR / "llm.log"
 DEFAULT_QA_REPORT_PATH: Path = SCRATCH_DIR / "rapport_qa.md"
+DEFAULT_EMBEDDING_BENCHMARK_CSV_PATH: Path = REPORTS_DIR / "comparaison_embeddings.csv"
+DEFAULT_EMBEDDING_BENCHMARK_JSON_PATH: Path = REPORTS_DIR / "comparaison_embeddings.json"
+DEFAULT_EMBEDDING_BENCHMARK_MD_PATH: Path = REPORTS_DIR / "comparaison_embeddings.md"
 
 
 def assert_not_test_dataset(path: Path) -> None:

@@ -8,6 +8,18 @@ from src.retrieval.base import (
     SearchResult,
     build_search_result,
 )
+from src.retrieval.benchmark_catalog import (
+    BenchmarkCandidate,
+    MODEL_CARDS,
+    ModelCardInfo,
+    build_default_benchmark_candidates,
+    measure_cache_size_mb,
+)
+from src.retrieval.benchmark_reporting import (
+    BenchmarkSystemResult,
+    render_csv,
+    render_markdown_report,
+)
 from src.retrieval.bm25 import BM25Retriever
 from src.retrieval.catalog import (
     ExperimentSpec,
@@ -15,6 +27,12 @@ from src.retrieval.catalog import (
     build_default_experiments,
     build_default_tuning_specs,
     build_semantic_retriever,
+)
+from src.retrieval.comparaison_embeddings import (
+    EmbeddingBenchmarkConfig,
+    bootstrap_metric_ci,
+    bootstrap_paired_delta,
+    run_embedding_benchmark,
 )
 from src.retrieval.config import RetrievalExperimentConfig
 from src.retrieval.embeddings import (
@@ -91,9 +109,12 @@ __all__ = [
     "ArticleDTO",
     "BM25Retriever",
     "BaseRetriever",
+    "BenchmarkCandidate",
+    "BenchmarkSystemResult",
     "CASE_6_LABELS",
     "CVSummaryDTO",
     "EmbeddingBackend",
+    "EmbeddingBenchmarkConfig",
     "ExperienceJournal",
     "ExperimentRowDTO",
     "ExperimentSpec",
@@ -102,6 +123,8 @@ __all__ = [
     "FusionStrategy",
     "HybridRetriever",
     "JOURNAL_COLUMNS",
+    "MODEL_CARDS",
+    "ModelCardInfo",
     "QueryInput",
     "RRFFusion",
     "RefusalBenchmarkRow",
@@ -121,7 +144,10 @@ __all__ = [
     "ValidationQuestionDTO",
     "WeightedMinMaxFusion",
     "assert_not_test_dataset",
+    "bootstrap_metric_ci",
+    "bootstrap_paired_delta",
     "build_article_text",
+    "build_default_benchmark_candidates",
     "build_default_experiments",
     "build_default_tuning_specs",
     "build_experiment_row",
@@ -142,6 +168,7 @@ __all__ = [
     "get_variables_audit_table",
     "load_articles_dto",
     "load_validation_questions_dto",
+    "measure_cache_size_mb",
     "normalize_french_numbers",
     "plot_aveugle_vs_equipe",
     "plot_matrix_and_refusal",
@@ -150,8 +177,11 @@ __all__ = [
     "plot_tuning_surfaces",
     "preprocess_text",
     "preprocess_tokens",
+    "render_csv",
+    "render_markdown_report",
     "resolve_author",
     "resolve_onnx_providers",
+    "run_embedding_benchmark",
     "run_refusal_ablation_oof",
     "score_question_top_k",
     "stem_tokens",

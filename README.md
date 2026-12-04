@@ -50,7 +50,7 @@ Projet_Integrateur_Equipe7/
 - **Fichiers bruts locaux (`data/raw/`, conservés intacts) :**
   - `LOI_2026_decret_2026_0613 pf_promulguant_loi_n°013-2026_alp_code_travail_Burkina_Faso_cp.pdf` (127 pages, scan officiel du Journal Officiel) ;
   - `decret_no2026-0613_code_du_travail_new.pdf` (128 pages, copie scannée avec couche OCR préalable auditée et corrigée via `src/ingestion/parser.py` et 30 correctifs visuels dans `data/overrides_articles.json`).
-- **Jeu d'évaluation (`data/processed/jeu_evaluation_270.json`) :** 270 questions originales (206 formulées à l'aveugle de manière anonyme et 64 en interne) relues juridiquement sans conservation de données personnelles.
+- **Jeu d'évaluation (`data/processed/jeu_evaluation_270.json`) :** 270 questions (206 étiquetées « aveugle » et 64 « equipe »), relues juridiquement, sans donnée personnelle. La plupart ont été générées avec Google Gemini puis relues et reformulées par l'équipe (méthode : `docs/conception_jeu_evaluation.md`) ; seules quelques-unes viennent d'un formulaire anonyme. L'étiquette « aveugle » ne désigne donc pas de vraies questions d'usagers (voir `reports/rapport_evaluation.md`, section 3).
 - **Outils d'extraction, d'analyse et licences :** `RapidOCR` (licence Apache-2.0), `PyMuPDF`, `spaCy`, `nltk` (`SnowballStemmer`), `scikit-learn`, `matplotlib` et `seaborn` ; aucune donnée personnelle ni clé API stockée sur le dépôt.
 
 
