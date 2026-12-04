@@ -1,6 +1,6 @@
 # Conclusion J6 : modèle retenu pour le prototype
 
-*Rédigée sur les résultats figés du J5 (test, `commit 89e1294`) et des tâches A2 et A4 (validation uniquement). Les valeurs entre crochets `[…]` sont à compléter avant le dépôt.*
+*Rédigée sur les résultats figés du J5 (test, `commit 89e1294`) et des tâches A2, A3, A4 et B4 (validation, et test pour B4). Les valeurs entre crochets `[…]` sont à compléter avant le dépôt.*
 
 ## 1. Le gain est-il solide ?
 
@@ -59,3 +59,24 @@ Ce mode s'active quand l'API LLM est indisponible (pas de réseau, quota dépass
 | Faux refus (`n = 60`) | `13,3 %` | `6,7 %` |
 
 **Son prix :** le mode dégradé refuse moins bien les questions hors champ (`7/15` au lieu de `13/15`). Il doit donc signaler clairement que les articles affichés **peuvent ne pas répondre à la question**.
+
+## 5. Les réponses sont-elles fidèles au Code ? (audit manuel B4)
+
+Deux annotateurs (Alexis et Faridatou) ont jugé chacun 30 réponses de validation et 30 réponses de test avec la grille du protocole (section 4.3). Ils étaient d'accord sur tous les verdicts, avec un kappa de `1,0` sur les 10 fiches doubles. Le kappa sur le respect des renvois était de `0,81` avant arbitrage de trois fiches (Q054, Q097, Q107).
+
+| Indicateur | Cible | Validation | Test |
+| :--- | :---: | :---: | :---: |
+| Réponses fidèles | ≥ `85 %` | `63,3 %` (19/30) | `60,0 %` (18/30) |
+| Erreurs sur les nombres | ≤ `5 %` | `0 %` | `0 %` |
+| Renvoi externe signalé | — | `87,5 %` (7/8) | `100 %` (8/8) |
+| Prompt entièrement respecté | ≥ `90 %` | `93,3 %` | `93,3 %` |
+
+**Lecture.**
+- **La cible de fidélité n'est pas atteinte.** En revanche, aucun nombre n'est faux et le prompt est bien respecté.
+- **La cause principale est la recherche, pas le LLM.** Sur les 23 réponses non fidèles, environ 19 ratent un article attendu qui n'était pas dans les 5 articles fournis. Le LLM le signale au lieu d'inventer.
+- **Trois erreurs viennent du LLM lui-même :** une règle inversée (Q217, art. 413), un article fourni mais ignoré (Q244, art. 185) et un article coupé par l'OCR (Q107, art. 138).
+- **Le rappel « aide documentaire » manque dans 4 réponses sur 60.** C'est à corriger, par exemple en l'ajoutant dans le code quand il est absent.
+
+**Conséquence pour le prototype :** améliorer d'abord le rappel des articles complémentaires (fournir plus de 5 articles au LLM, ou ajouter les articles cités en renvoi), avant de toucher au prompt.
+
+*Fichiers : `reports/audit_fidelite_{validation,test}_30_bilan.json` (branche `j6/b4-accord-fidelite`). La relecture par la juriste (10 fiches) reste à faire.*
