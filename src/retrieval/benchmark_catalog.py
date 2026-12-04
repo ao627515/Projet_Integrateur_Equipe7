@@ -28,6 +28,8 @@ from src.retrieval.semantic import SemanticRetriever
 
 REFERENCE_LEXICAL_ID = "bm25_enrichi"
 REFERENCE_DENSE_ID = "emb_e5_large"
+REFERENCE_HYBRID_ID = "hybride_e5_large"
+REFERENCE_RERANK_ID = "hybride_e5_jina"
 
 MINILM_MODEL_ID, MPNET_MODEL_ID, E5_LARGE_MODEL_ID = DEFAULT_EMBEDDING_BENCHMARK_MODELS
 JINA_RERANKER_ID = DEFAULT_RERANKER_MODEL
@@ -412,7 +414,9 @@ __all__ = [
     "MPNET_MODEL_ID",
     "ModelCardInfo",
     "REFERENCE_DENSE_ID",
+    "REFERENCE_HYBRID_ID",
     "REFERENCE_LEXICAL_ID",
+    "REFERENCE_RERANK_ID",
     "build_default_benchmark_candidates",
     "measure_cache_size_mb",
 ]

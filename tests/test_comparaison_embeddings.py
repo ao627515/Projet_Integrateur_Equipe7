@@ -205,6 +205,21 @@ class TestComparaisonEmbeddings(unittest.TestCase):
         self.assertEqual(d1, d2)
         self.assertAlmostEqual(d1["ecart_pts"], 100.0, places=1)
         self.assertTrue(d1["gain_etabli"])
+        self.assertFalse(d1["perte_etablie"])
+        self.assertEqual(d1["statut"], "gain_etabli")
+
+        loss = bootstrap_paired_delta(ref_scores, sys_scores, items, n_iterations=500, seed=42)
+        self.assertAlmostEqual(loss["ecart_pts"], -100.0, places=1)
+        self.assertFalse(loss["gain_etabli"])
+        self.assertTrue(loss["perte_etablie"])
+        self.assertEqual(loss["statut"], "perte_etablie")
+
+        mixed_a = {0: (1.0, 1.0), 1: (0.0, 0.0), 2: (0.0, 0.0)}
+        mixed_b = {0: (0.0, 0.0), 1: (1.0, 1.0), 2: (0.0, 0.0)}
+        neutral = bootstrap_paired_delta(mixed_a, mixed_b, items, n_iterations=500, seed=42)
+        self.assertFalse(neutral["gain_etabli"])
+        self.assertFalse(neutral["perte_etablie"])
+        self.assertEqual(neutral["statut"], "non_etabli")
 
     def test_run_embedding_benchmark_end_to_end_offline(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -272,6 +287,119 @@ class TestComparaisonEmbeddings(unittest.TestCase):
             self.assertNotIn("§", md_text)
             self.assertNotIn("§", csv_path.read_text(encoding="utf-8"))
             self.assertNotIn("§", json_path.read_text(encoding="utf-8"))
+
+    def test_report_shows_perte_etablie_and_chaine_complete_vs_hybride(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            corpus_path = root / "articles.json"
+            val_path = root / "validation.json"
+            csv_path = root / "out.csv"
+            json_path = root / "out.json"
+            md_path = root / "out.md"
+
+            corpus_path.write_text(json.dumps(_sample_articles()), encoding="utf-8")
+            val_path.write_text(json.dumps(_sample_validation()), encoding="utf-8")
+
+            brut_fake = _FakeRetriever("brut", mapping={}, default_order=[6])
+            bm25_fake = _FakeRetriever(
+                "bm25",
+                mapping={"Question un": [1], "Question deux": [2], "Question trois": [3]},
+                default_order=[6],
+            )
+            hyb_fake = _FakeRetriever(
+                "hyb",
+                mapping={"Question un": [1], "Question deux": [2]},
+                default_order=[6],
+            )
+            jina_fake = _FakeRetriever(
+                "jina",
+                mapping={
+                    "Question un": [1],
+                    "Question deux": [2],
+                    "Question trois": [3],
+                    "Question quatre": [4],
+                    "Question cinq": [5],
+                },
+                default_order=[6],
+            )
+            candidates = [
+                BenchmarkCandidate(card=MODEL_CARDS["bm25_brut"], retriever=brut_fake),
+                BenchmarkCandidate(card=MODEL_CARDS["bm25_enrichi"], retriever=bm25_fake),
+                BenchmarkCandidate(card=MODEL_CARDS["hybride_e5_large"], retriever=hyb_fake),
+                BenchmarkCandidate(card=MODEL_CARDS["hybride_e5_jina"], retriever=jina_fake),
+            ]
+            cfg = EmbeddingBenchmarkConfig(
+                corpus_path=corpus_path,
+                validation_path=val_path,
+                cache_dir=root / "empty_cache",
+                output_csv_path=csv_path,
+                output_json_path=json_path,
+                output_md_path=md_path,
+                n_splits=2,
+                top_k=1,
+                bootstrap_iterations=200,
+            )
+            payload = run_embedding_benchmark(cfg, candidates=candidates, write_outputs=True)
+
+            by_id = {r["system_id"]: r for r in payload["results"]}
+            self.assertTrue(by_id["bm25_brut"]["perte_bm25_s5_etablie"])
+            self.assertIn("chaine_complete_vs_hybride", payload["comparaisons_cles"])
+            comp = payload["comparaisons_cles"]["chaine_complete_vs_hybride"]
+            self.assertAlmostEqual(comp["succes5_aveugle"]["ecart_pts"], 33.3, places=1)
+            self.assertAlmostEqual(by_id["hybride_e5_jina"]["delta_hybride_e5_s5"], 33.3, places=1)
+
+            md_text = md_path.read_text(encoding="utf-8")
+            self.assertIn("(perte établie)", md_text)
+            self.assertIn("Chaîne complète – Hybride sans Cross-Encoder", md_text)
+            self.assertNotIn("§", md_text)
+
+    def test_custom_references_and_key_comparisons_are_configurable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            corpus_path = root / "articles.json"
+            val_path = root / "validation.json"
+            csv_path = root / "out.csv"
+            json_path = root / "out.json"
+            md_path = root / "out.md"
+
+            corpus_path.write_text(json.dumps(_sample_articles()), encoding="utf-8")
+            val_path.write_text(json.dumps(_sample_validation()), encoding="utf-8")
+
+            brut_fake = _FakeRetriever("brut", mapping={"Question un": [1]}, default_order=[6])
+            minilm_fake = _FakeRetriever(
+                "minilm",
+                mapping={"Question un": [1], "Question deux": [2], "Question trois": [3]},
+                default_order=[6],
+            )
+            candidates = [
+                BenchmarkCandidate(card=MODEL_CARDS["bm25_brut"], retriever=brut_fake),
+                BenchmarkCandidate(card=MODEL_CARDS["emb_minilm"], retriever=minilm_fake),
+            ]
+            cfg = EmbeddingBenchmarkConfig(
+                corpus_path=corpus_path,
+                validation_path=val_path,
+                cache_dir=root / "empty_cache",
+                output_csv_path=csv_path,
+                output_json_path=json_path,
+                output_md_path=md_path,
+                n_splits=2,
+                top_k=1,
+                bootstrap_iterations=200,
+                reference_lexical_id="bm25_brut",
+                key_comparisons=(("custom_cmp", "Comparaison personnalisée MiniLM vs Brut", "emb_minilm", "bm25_brut"),),
+                gpu_steady_state_warmup=False,
+            )
+            payload = run_embedding_benchmark(cfg, candidates=candidates, write_outputs=True)
+            self.assertEqual(payload["metadata"]["reference_lexicale"], "bm25_brut")
+            self.assertIn("custom_cmp", payload["comparaisons_cles"])
+            self.assertEqual(
+                payload["comparaisons_cles"]["custom_cmp"]["label"],
+                "Comparaison personnalisée MiniLM vs Brut",
+            )
+            md_text = md_path.read_text(encoding="utf-8")
+            self.assertIn("Comparaison personnalisée MiniLM vs Brut", md_text)
+            self.assertIn("| Ref 2 : BM25 brut |", md_text)
+            self.assertIn("| Référence |", md_text)
 
 
 if __name__ == "__main__":

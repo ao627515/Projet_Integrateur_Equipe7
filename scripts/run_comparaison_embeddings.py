@@ -19,6 +19,7 @@ from src.common.paths import (
     DEFAULT_EMBEDDING_BENCHMARK_CSV_PATH,
     DEFAULT_EMBEDDING_BENCHMARK_JSON_PATH,
     DEFAULT_EMBEDDING_BENCHMARK_MD_PATH,
+    EMBEDDING_CACHE_DIR,
     REPORTS_DIR,
 )
 from src.retrieval.benchmark_catalog import MODEL_CARDS
@@ -66,6 +67,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=REPORTS_DIR,
         help=f"Dossier de sortie des fichiers CSV/JSON/MD. Défaut : {REPORTS_DIR.name}/.",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=EMBEDDING_CACHE_DIR,
+        help=f"Dossier du cache FastEmbed/ONNX. Défaut : {EMBEDDING_CACHE_DIR}.",
     )
     parser.add_argument(
         "--quiet",
@@ -131,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir: Path = args.output_dir
     cfg = EmbeddingBenchmarkConfig(
+        cache_dir=args.cache_dir,
         output_csv_path=out_dir / DEFAULT_EMBEDDING_BENCHMARK_CSV_PATH.name,
         output_json_path=out_dir / DEFAULT_EMBEDDING_BENCHMARK_JSON_PATH.name,
         output_md_path=out_dir / DEFAULT_EMBEDDING_BENCHMARK_MD_PATH.name,

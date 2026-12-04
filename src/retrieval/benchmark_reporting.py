@@ -43,12 +43,17 @@ class BenchmarkSystemResult:
     ic95_delta_bm25_s5_bas: float | None
     ic95_delta_bm25_s5_haut: float | None
     gain_bm25_s5_etabli: bool | None
+    perte_bm25_s5_etablie: bool | None
     delta_bm25_enrichi_r5: float | None
     ic95_delta_bm25_r5_bas: float | None
     ic95_delta_bm25_r5_haut: float | None
     delta_e5_large_s5: float | None
     ic95_delta_e5_s5_bas: float | None
     ic95_delta_e5_s5_haut: float | None
+    delta_hybride_e5_s5: float | None
+    ic95_delta_hybride_s5_bas: float | None
+    ic95_delta_hybride_s5_haut: float | None
+    gain_hybride_s5_etabli: bool | None
     temps_indexation_s: float
     latence_moy_ms: float
     latence_mediane_ms: float
@@ -70,6 +75,14 @@ def _format_metric_ci(val: float, low: float, high: float) -> str:
     return f"{val:.1f} % [{low:.1f} ; {high:.1f}]"
 
 
+def _format_significance_flag(gain_etabli: bool | None, perte_etablie: bool | None) -> str:
+    if gain_etabli:
+        return " (gain établi)"
+    if perte_etablie:
+        return " (perte établie)"
+    return " (non établi)"
+
+
 def render_csv(results: Sequence[BenchmarkSystemResult]) -> str:
     """Sérialise les résultats du benchmark en CSV UTF-8."""
     if not results:
@@ -85,6 +98,7 @@ def render_csv(results: Sequence[BenchmarkSystemResult]) -> str:
 def render_markdown_report(
     results: Sequence[BenchmarkSystemResult],
     metadata: Mapping[str, Any],
+    comparaisons_cles: Mapping[str, Any] | None = None,
 ) -> str:
     """Génère le rapport Markdown comparatif (performances, coûts, fiches modèles et choix)."""
     lines: list[str] = [
@@ -114,13 +128,14 @@ def render_markdown_report(
         "| Système | Succès@5 aveugle (IC 95 %) | Rappel@5 aveugle (IC 95 %) | Écart vs BM25 enrichi (IC 95 %) | Taille réf. (cache) | Indexation | Latence moy / P95 | Licence (commercial) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
+    ref_lexical_id = str(metadata.get("reference_lexicale") or REFERENCE_LEXICAL_ID)
     for r in results:
-        if r.system_id == REFERENCE_LEXICAL_ID:
+        if r.system_id == ref_lexical_id:
             delta_str = "Référence"
         elif r.delta_bm25_enrichi_s5 is None:
             delta_str = "N/A"
         else:
-            flag = " (établi)" if r.gain_bm25_s5_etabli else " (non établi)"
+            flag = _format_significance_flag(r.gain_bm25_s5_etabli, r.perte_bm25_s5_etablie)
             delta_str = (
                 f"{r.delta_bm25_enrichi_s5:+.1f} pts "
                 f"{_format_ci(r.ic95_delta_bm25_s5_bas, r.ic95_delta_bm25_s5_haut)}{flag}"
@@ -134,6 +149,29 @@ def render_markdown_report(
             f"| {delta_str} | {size_str} | {r.temps_indexation_s:.2f} s "
             f"| {r.latence_moy_ms:.1f} / {r.latence_p95_ms:.1f} ms | {r.licence} ({comm_str}) |"
         )
+
+    if comparaisons_cles:
+        comparison_lines: list[str] = []
+        for comp_key, comp_entry in comparaisons_cles.items():
+            if not isinstance(comp_entry, Mapping):
+                continue
+            parts: list[str] = []
+            for metric_key, metric_label in (
+                ("succes5_aveugle", "Succès@5 aveugle"),
+                ("rappel5_aveugle", "Rappel@5 aveugle"),
+            ):
+                delta_info = comp_entry.get(metric_key)
+                if isinstance(delta_info, Mapping):
+                    flag = _format_significance_flag(delta_info.get("gain_etabli"), delta_info.get("perte_etablie"))
+                    parts.append(
+                        f"{metric_label} : {delta_info['ecart_pts']:+.1f} pts "
+                        f"{_format_ci(delta_info.get('ic95_bas'), delta_info.get('ic95_haut'))}{flag}"
+                    )
+            if parts:
+                comp_label = str(comp_entry.get("label") or comp_key)
+                comparison_lines.append(f"- **{comp_label}** : " + " ; ".join(parts) + ".")
+        if comparison_lines:
+            lines.extend(["", *comparison_lines])
 
     lines.extend(
         [
