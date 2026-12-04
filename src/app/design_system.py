@@ -171,26 +171,79 @@ header[data-testid="stHeader"] {{
     border-color: {PALETTE['accent']} !important;
     box-shadow: 0 0 0 1px {PALETTE['accent']} !important;
 }}
-button[kind="primary"] {{
+button[kind="primary"],
+button[data-testid="stBaseButton-primary"] {{
     background-color: {PALETTE['accent']} !important;
     border-color: {PALETTE['accent']} !important;
     color: {PALETTE['bg_surface']} !important;
     font-weight: 600 !important;
     border-radius: {rad}px !important;
 }}
-button[kind="primary"]:hover {{
+button[kind="primary"] p,
+button[kind="primary"] span,
+button[kind="primary"] [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-primary"] p,
+button[data-testid="stBaseButton-primary"] span,
+button[data-testid="stBaseButton-primary"] [data-testid="stMarkdownContainer"] p {{
+    color: {PALETTE['bg_surface']} !important;
+}}
+button[kind="primary"]:hover,
+button[kind="primary"]:focus,
+button[kind="primary"]:active,
+button[data-testid="stBaseButton-primary"]:hover,
+button[data-testid="stBaseButton-primary"]:focus,
+button[data-testid="stBaseButton-primary"]:active {{
     background-color: {PALETTE['accent_hover']} !important;
     border-color: {PALETTE['accent_hover']} !important;
+    color: {PALETTE['bg_surface']} !important;
 }}
-button[kind="secondary"] {{
+button[kind="primary"]:hover p,
+button[kind="primary"]:hover span,
+button[kind="primary"]:hover [data-testid="stMarkdownContainer"] p,
+button[kind="primary"]:focus p,
+button[kind="primary"]:focus span,
+button[kind="primary"]:focus [data-testid="stMarkdownContainer"] p,
+button[kind="primary"]:active p,
+button[kind="primary"]:active span,
+button[kind="primary"]:active [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-primary"]:hover p,
+button[data-testid="stBaseButton-primary"]:hover span,
+button[data-testid="stBaseButton-primary"]:hover [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-primary"]:focus p,
+button[data-testid="stBaseButton-primary"]:focus span,
+button[data-testid="stBaseButton-primary"]:focus [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-primary"]:active p,
+button[data-testid="stBaseButton-primary"]:active span,
+button[data-testid="stBaseButton-primary"]:active [data-testid="stMarkdownContainer"] p {{
+    color: {PALETTE['bg_surface']} !important;
+}}
+button[kind="secondary"],
+button[data-testid="stBaseButton-secondary"] {{
     background-color: {PALETTE['bg_surface']} !important;
     border: 1px solid {PALETTE['border']} !important;
-    color: {PALETTE['text_secondary']} !important;
+    color: {PALETTE['text_primary']} !important;
     font-size: 0.84rem !important;
     border-radius: {rad}px !important;
 }}
-button[kind="secondary"]:hover {{
+button[kind="secondary"] p,
+button[kind="secondary"] span,
+button[kind="secondary"] [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-secondary"] p,
+button[data-testid="stBaseButton-secondary"] span,
+button[data-testid="stBaseButton-secondary"] [data-testid="stMarkdownContainer"] p {{
+    color: {PALETTE['text_primary']} !important;
+}}
+button[kind="secondary"]:hover,
+button[data-testid="stBaseButton-secondary"]:hover {{
     border-color: {PALETTE['accent']} !important;
+    color: {PALETTE['accent']} !important;
+}}
+button[kind="secondary"]:hover p,
+button[kind="secondary"]:hover span,
+button[kind="secondary"]:hover [data-testid="stMarkdownContainer"] p,
+button[data-testid="stBaseButton-secondary"]:hover p,
+button[data-testid="stBaseButton-secondary"]:hover span,
+button[data-testid="stBaseButton-secondary"]:hover [data-testid="stMarkdownContainer"] p {{
     color: {PALETTE['accent']} !important;
 }}
 [data-testid="stExpander"] {{
