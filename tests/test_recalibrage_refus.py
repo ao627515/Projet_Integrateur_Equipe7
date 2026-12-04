@@ -11,7 +11,11 @@ import numpy as np
 
 from src.common.paths import DEFAULT_TEST_PATH, DEFAULT_VALIDATION_PATH
 from src.evaluation.recalibrage_refus import (
+    DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT,
+    SELECTED_STAGE1_MAX_FALSE_REFUSAL_RATE,
     RecalibrationCandidate,
+    RecalibrationRow,
+    _select_best_recalibration,
     build_default_recalibration_grid,
     compute_stage1_features_matrix,
     format_recalibration_records,
@@ -284,6 +288,52 @@ class TestRecalibrageRefus(unittest.TestCase):
         assert delta["delta_faux_refus_ic95_haut"] is not None
         self.assertLessEqual(delta["delta_faux_refus_ic95_bas"], -20.0)
         self.assertGreaterEqual(delta["delta_faux_refus_ic95_haut"], -20.0)
+
+    def test_frozen_alpha_004_and_ic95_selection_rule(self) -> None:
+        """Vérifie le gel sur alpha=0.04 et la sélection par borne haute IC 95 % <= 5 %."""
+        self.assertAlmostEqual(SELECTED_STAGE1_MAX_FALSE_REFUSAL_RATE, 0.04)
+        self.assertAlmostEqual(DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT, 5.0)
+
+        def _row(alpha: float, fr: float, fr_lo: float, fr_hi: float, hc: float, doute: float) -> RecalibrationRow:
+            label = f"Ref J5 (alpha={alpha:.2f})" if alpha == 0.10 else f"Recalibre (alpha={alpha:.2f})"
+            return RecalibrationRow(
+                label=label,
+                max_false_refusal_rate=alpha,
+                c_reg=0.1,
+                class_weight="balanced",
+                n_dans_le_champ=140,
+                n_hors_champ=35,
+                n_doute=14,
+                refus_hors_champ_pct=hc,
+                refus_hors_champ_ic95_bas=max(0.0, hc - 15.0),
+                refus_hors_champ_ic95_haut=min(100.0, hc + 15.0),
+                faux_refus_pct=fr,
+                faux_refus_ic95_bas=fr_lo,
+                faux_refus_ic95_haut=fr_hi,
+                prudence_doute_pct=doute,
+                clarif_doute_pct=0.0,
+                auc_roc=0.78,
+                auc_roc_ic95_bas=0.70,
+                auc_roc_ic95_haut=0.86,
+                brier_score_oof=0.1816,
+                tau_doute_med=0.775,
+                tau_refus_med=0.800,
+                duree_ms=10.0,
+                latence_par_question_ms=0.05,
+                n_parametres=7,
+            )
+
+        # Table réelle observée sur validation.json (n=189, 5 plis J4)
+        real_rows = [
+            _row(0.02, 0.7, 0.0, 2.3, 11.4, 7.1),
+            _row(0.04, 1.4, 0.0, 3.6, 31.4, 14.3),
+            _row(0.05, 4.3, 1.4, 8.0, 34.3, 28.6),
+            _row(0.06, 5.7, 2.2, 9.8, 37.1, 28.6),
+            _row(0.08, 6.4, 2.8, 10.7, 37.1, 28.6),
+            _row(0.10, 6.4, 2.8, 10.7, 37.1, 28.6),
+        ]
+        selected = _select_best_recalibration(real_rows, DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT)
+        self.assertEqual(selected, "Recalibre (alpha=0.04)")
 
 
 if __name__ == "__main__":

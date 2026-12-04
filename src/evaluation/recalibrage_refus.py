@@ -75,6 +75,9 @@ DEFAULT_BOOTSTRAP_ITERATIONS: int = 10_000
 # Budget de faux refus alloué au filtre amont (5 %) pour conserver ~5 pts de marge
 # pour le 2e étage LLM face au plafond de 10 % fixé par le protocole pour la cascade.
 DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT: float = 5.0
+# Seuil recalibré figé au J6 après lecture des IC 95 % sur validation.json
+# (réduction significative de -5,0 pts, IC [-8,9 ; -1,5], borne haute 3,6 % <= 5,0 %).
+SELECTED_STAGE1_MAX_FALSE_REFUSAL_RATE: float = 0.04
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,9 +517,21 @@ def _select_best_recalibration(
     rows: Sequence[RecalibrationRow],
     target_max_faux_refus_pct: float,
 ) -> str:
-    """Sélectionne la configuration respectant la cible faux refus et maximisant le refus HC."""
-    feasible = [r for r in rows if r.faux_refus_pct <= target_max_faux_refus_pct + 1e-9]
-    pool = feasible if feasible else list(rows)
+    """Sélectionne la configuration respectant la cible faux refus (borne haute IC 95 % prioritaire).
+
+    Privilégie les candidats dont la borne haute de l'IC 95 % sur les faux refus reste
+    <= ``target_max_faux_refus_pct`` (ex. ``alpha=0.04`` avec IC haut à 3,6 % <= 5,0 %),
+    puis se replie sur le critère ponctuel si aucun candidat ne satisfait la borne haute.
+    Parmi les candidats éligibles, maximise le refus hors champ amont.
+    """
+    feasible_ic = [
+        r
+        for r in rows
+        if r.faux_refus_ic95_haut is not None
+        and r.faux_refus_ic95_haut <= target_max_faux_refus_pct + 1e-9
+    ]
+    feasible_pt = [r for r in rows if r.faux_refus_pct <= target_max_faux_refus_pct + 1e-9]
+    pool = feasible_ic if feasible_ic else (feasible_pt if feasible_pt else list(rows))
     best = max(
         pool,
         key=lambda r: (
@@ -886,6 +901,7 @@ __all__ = [
     "DEFAULT_BOOTSTRAP_ITERATIONS",
     "DEFAULT_C_GRID",
     "DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT",
+    "SELECTED_STAGE1_MAX_FALSE_REFUSAL_RATE",
     "RecalibrationCandidate",
     "RecalibrationReport",
     "RecalibrationRow",
