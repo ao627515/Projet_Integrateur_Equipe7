@@ -17,6 +17,8 @@ Nous visons un jeu d'évaluation de **270 questions**, réparties en **200 quest
 
 Au moins **75 %** des questions (`206/270`, soit `76,3 %`) sont rédigées **à l'aveugle**, c'est-à-dire formulées par des profils extérieurs sans accès au texte de loi afin de refléter le langage réel des utilisateurs. Les **64 autres questions (`23,7 %`)**, étiquetées `equipe`, sont rédigées en interne par nos trois contributeurs (un data analyst et deux développeurs comptant deux à trois ans maximum d'expérience en entreprise) et soumises aux mêmes contrôles anti-fuite lexicale.
 
+> **Mise à jour du 04/12/2026 :** ce paragraphe décrit le plan initial. En pratique, les 270 questions (`aveugle` comme `equipe`) ont été produites par une chaîne d'agents IA (Google Gemini), puis relues par l'équipe et validées par la juriste ; le formulaire n'a donné aucune question utilisable. Voir `reports/rapport_evaluation.md` (section 3) et `docs/reconstitution_generation_questions.md`.
+
 Pour garantir la fiabilité de l'étiquetage, une double annotation indépendante est réalisée sur un échantillon stratifié de **30 % du jeu (81 questions)**, avec un accord minimum de **85 %** sur l'article principal et un **indice de Jaccard moyen** (part des articles communs sur l'ensemble des articles cités par les deux annotateurs) d'au moins **0,60** sur l'ensemble des articles cités. L'ensemble des 270 fiches fait ensuite l'objet d'une relecture juridique complète par `SOULAMA Grace Hope` (Juriste, Hakili Lab).
 
 Chaque question est enregistrée dans `data/processed/jeu_evaluation_270.json` au format normalisé à **26 champs** défini dans `consignes_etiquetage.md`, comprenant notamment :

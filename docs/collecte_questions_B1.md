@@ -21,7 +21,7 @@
 
 ## 2. Protocole de collecte (à confirmer avant relecture par Alexis)
 
-> **[À COMPLÉTER / CONFIRMER PAR FARIDATOU avec les faits exacts de votre collecte]**
+> **Faits confirmés le 04/12/2026 :** le formulaire anonyme n'a donné aucune question utilisable. Les 270 questions ont toutes été produites par une chaîne d'agents IA (Google Gemini), décrite dans `docs/conception_jeu_evaluation.md` et `docs/reconstitution_generation_questions.md`. Les puces ci-dessous sont conservées comme grille pour la collecte réelle du J7 (`docs/collecte_questions_reelles_J7.md`).
 
 - **Qui a formulé les questions et combien ?**
   - Contributeurs internes (Équipe 7 : Faridatou, Alexis, Abdoul Aziz) : `[indiquer le nombre exact par personne ou au total]`.
@@ -35,7 +35,7 @@
 
 ## 3. Déclaration transparente sur l'usage éventuel d'outils d'IA
 
-> **[À COMPLÉTER HONNÊTEMENT PAR FARIDATOU]**
+> **Oui.** Les 270 questions ont été générées avec Google Gemini, organisé en agents séparés (fiches de faits, rédaction sans accès au Code, contrôle de naturel, annotation et double annotation par deux agents distincts, contrôles automatiques). Les 64 questions « equipe » ont aussi été réécrites par cette chaîne. Toutes les questions ont été relues par l'équipe et les 270 fiches validées par la juriste (`SOULAMA Grace Hope`). Les échanges bruts avec Gemini n'ont pas été archivés.
 
 - **Usage d'un outil d'IA lors de la génération, reformulation ou mise en forme des questions :** `[Oui / Non — préciser exactement quel outil (ex. Claude, ChatGPT), pour quelles catégories de questions (ex. reformulations, personas, génération de brouillons), et comment elles ont été relues/validées par la juriste]`.
 - **Impact méthodologique assumé :** conformément au retour J5 (priorité 1), toute question générée ou reformulée avec assistance IA ou rédigée en interne ne doit pas être présentée comme une question d'utilisateur réel collectée sur le terrain ; la colonne `origine_reetiquetee` de `data/processed/origine_questions.csv` rétablit cette distinction sans modifier les splits gelés, et un lot final de vraies questions d'utilisateurs externes est collecté séparément pour le J7 (tâche B7).
