@@ -80,5 +80,5 @@ Texte officiel public librement réutilisable ; protection des données régie a
 | Pseudonymisation / anonymisation ? | **Oui** | Collecte sans table de correspondance ; synthèse agrégée des retours d'essai. |
 | Données sensibles absentes ? | **Oui** | Aucune donnée de santé, opinion, appartenance nominative ou biométrie collectée. |
 | Exclues du dépôt Git (`.gitignore`) ? | **Oui** | `.env`, `scratch/` et dossiers privés exclus par `.gitignore` ; `0` PII détectée. |
-| Exclues des services à l'étranger ? | **Non** | API `claude-haiku-5-5` hébergée hors du Burkina Faso. Mesures : avertissement avant saisie, aucun champ personnel demandé, aucune requête conservée, mode local « articles seulement » sans API. |
+| Exclues des services à l'étranger ? | **Non** | API `claude-haiku-5-5` hébergée hors du Burkina Faso. Mesures : avertissement avant saisie, aucun champ personnel demandé, aucune requête conservée, mode local « articles seulement » sans API. Collecte B7 via Google Forms : anonyme, sans e-mail ni connexion, export brut hors dépôt. |
 | Suppression en fin d'utilisation ? | **Oui** | Aucune requête ni coordonnée conservée après bilan anonyme de l'essai utilisateurs. |
