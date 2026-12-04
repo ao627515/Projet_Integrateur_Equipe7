@@ -1,6 +1,6 @@
 # Conclusion J6 : modèle retenu pour le prototype
 
-*Rédigée sur les résultats figés du J5 (test, `commit 89e1294`) et des tâches A2, A3, A4 et B4 (validation, et test pour B4). Les valeurs entre crochets `[…]` sont à compléter avant le dépôt.*
+*Rédigée sur les résultats figés du J5 (test, `commit 89e1294`) et des tâches A2, A3, A4 et B4 (validation, et test pour B4).*
 
 ## 1. Le gain est-il solide ?
 
@@ -38,7 +38,7 @@
 
 - **Avec GPU :** on garde la **chaîne complète** (Hybride `BM25 enrichi` + `multilingual-e5-large`, Cross-Encoder `jina-reranker-v2`, refus en cascade avec `claude-haiku-5-5`). C'est la plus performante et son coût reste acceptable.
 - **Sans GPU :** on retire le Cross-Encoder et on garde la **recherche hybride seule**. La perte (`-11,1 pts`) n'est pas significative, la recherche passe d'environ `14 s` à `0,6 s` sur CPU et la licence `MIT` permet un usage commercial.
-- **Filtre de refus amont :** `[A2 : recalibré, faux refus = … % en CV]` ou `[A2 : cible de 10 % non atteinte, filtre actuel conservé (faux refus 13,3 % sur le test)]`.
+- **Filtre de refus amont :** recalibré en validation croisée sur les plis du J4 (A2, PR n° 25), avec `alpha = 0,04`. Les faux refus du premier filtre passent de `6,4 %` à `1,4 %` `[0,0 ; 3,6]` (`-5,0 pts` `[-8,9 ; -1,5]`), et le refus hors champ de ce filtre passe de `37,1 %` à `31,4 %`. La règle automatique retenait `0,05` : `0,04` a été choisi après lecture des intervalles de confiance. Ces chiffres sont mesurés sur les données qui ont servi au réglage, donc optimistes ; ils seront confirmés au J7 sur de vraies questions d'usagers.
 - **Hors périmètre du prototype :** le reranker `jina-reranker-v2` est sous licence non commerciale. Un passage en production demanderait un autre reranker ou une licence commerciale.
 
 ## 4. Mode dégradé « articles seulement »
