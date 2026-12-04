@@ -41,8 +41,8 @@ METHODOLOGICAL_JUSTIFICATION: dict[str, str] = {
         "Nous conservons d'abord les bi-encodeurs pré-entraînés gelés pour une comparaison directe "
         "en performance, coût et latence, puis évaluons scientifiquement le transfert progressif "
         "(extracteur gelé, tête légère seule, affinage partiel des 2 dernières couches et affinage complet) "
-        "dans src/retrieval/affinage.py (reports/affinage_embeddings.md) sur les 5 plis du J4 "
-        "(~112 questions dans_le_champ par pli d'entraînement contre 441 articles) afin de mesurer "
+        "dans src/retrieval/affinage.py (reports/affinage_embeddings.md) sur les 5 plis groupés par famille "
+        "(environ 112 questions dans_le_champ par pli d'entraînement contre 441 articles) afin de mesurer "
         "le compromis réel entre gain bootstrap et risque de surapprentissage."
     ),
     "exclusion_camembert_brut": (
@@ -62,7 +62,7 @@ METHODOLOGICAL_JUSTIFICATION: dict[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class ModelCardInfo:
-    """Fiche descriptive d'un système évalué (Annexe A : données, licence, taille, prétraitement, source)."""
+    """Fiche descriptive d'un système évalué (données d'entraînement, licence, taille, prétraitement, source)."""
 
     system_id: str
     label: str
@@ -193,7 +193,7 @@ MODEL_CARDS: dict[str, ModelCardInfo] = {
         pretraitement="Titre+chapitre+section+texte, préfixes asymétriques obligatoires query:/passage:, normalisation L2",
         source_citation="Wang et al. (2024), Multilingual E5 Text Embeddings",
         cache_patterns=("multilingual-e5-small",),
-        notes="Version légère de la famille E5 utilisée pour l'expérience d'affinage contrôlé (A3)",
+        notes="Version légère de la famille E5 utilisée pour l'expérience de transfert progressif",
         donnees_entrainement="Pré-entraînement contrastif sur ~1 milliard de paires multilingues + affinage supervisé NLI/QA/recherche (~100 langues dont le français)",
         parametres="118 M paramètres (12 couches, dim. 384)",
         version_legere="Déjà la version légère de multilingual-e5-large (560 M) ; exportable en ONNX int8",

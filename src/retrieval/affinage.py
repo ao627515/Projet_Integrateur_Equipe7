@@ -1,6 +1,6 @@
-"""Expérience scientifique de transfert progressif (gelé vs affiné) — Séance 7 / Tâche A3.
+"""Expérience de transfert progressif (extracteur gelé vs affinage).
 
-Compare quatre régimes d'apprentissage par transfert sur le même protocole que le J4
+Compare quatre régimes d'apprentissage par transfert sur le protocole de validation
 (``validation.json``, 5 plis ``StratifiedGroupKFold`` groupés par ``famille_id``, graine 42,
 zéro accès à ``test.json``) :
 
@@ -949,8 +949,8 @@ def _build_scientific_interpretation(summaries: Sequence[RegimeSummary]) -> list
             f"écart de {best_tuned.delta_vs_e5_large_s5:+.1f} pts sur `Succès@5 aveugle`."
         )
     lines.append(
-        "- **Arbitrage coût / performance (Séance 7, section 7)** : tout gain éventuel doit être mis en balance "
-        "avec le coût d'entraînement, le risque de mémorisation sur ~112 questions par pli et la disponibilité du matériel."
+        "- **Arbitrage coût / performance** : tout gain éventuel doit être mis en balance "
+        "avec le coût d'entraînement, le risque de mémorisation sur environ 112 questions par pli et la disponibilité du matériel."
     )
     return lines
 
@@ -962,7 +962,7 @@ def render_affinage_markdown(
 ) -> str:
     """Génère le rapport Markdown de l'expérience de transfert progressif."""
     lines: list[str] = [
-        "# Expérience de transfert progressif : extracteur gelé vs affinage (Tâche A3)",
+        "# Expérience de transfert progressif : extracteur gelé vs affinage",
         "",
         f"- **Modèle léger évalué** : `{metadata['model_id']}` (licence `{metadata['licence']}`, usage commercial : {'Oui' if metadata['usage_commercial'] else 'Non'}).",
         f"- **Jeu évalué** : `validation.json` uniquement ({metadata['n_in_scope']} `dans_le_champ`, {metadata['n_aveugle']} `aveugle`, 441 articles ; zéro accès à `test.json`).",
@@ -1018,7 +1018,7 @@ def run_affinage_experiment(
     fold_runner: FoldRunnerFn | None = None,
     write_outputs: bool = True,
 ) -> dict[str, Any]:
-    """Orchestre l'expérience E0–E3 sur les 5 plis J4 et exporte JSON, CSV, MD et PNG."""
+    """Coordonne l'expérience E0-E3 sur les 5 plis groupés par famille et exporte JSON, CSV, MD et PNG."""
     cfg = config or AffinageConfig()
     validate_affinage_config(cfg)
     set_global_seed(cfg.random_state)

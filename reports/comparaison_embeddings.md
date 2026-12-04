@@ -21,7 +21,7 @@ Nous évaluons ici la recherche d'articles sur la loi n° 013-2026/ALP du 6 mai 
 
 - **Apport du Cross-Encoder (Chaîne complète – Hybride sans Cross-Encoder)** : Succès@5 aveugle : +7.6 pts [+1.0 ; +14.3] (gain établi) ; Rappel@5 aveugle : +6.3 pts [+0.6 ; +12.4] (gain établi).
 
-## 2. Fiches des modèles pré-entraînés (Annexe A)
+## 2. Fiches des modèles pré-entraînés
 
 | Système | Modèle exact | Dim. | Prétraitement attendu | Citation / Source | Remarque |
 | :--- | :--- | :---: | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ Nous évaluons ici la recherche d'articles sur la loi n° 013-2026/ALP du 6 mai 
 | Hybride sans Cross-Encoder (BM25 enrichi + e5-large) | `BM25 enrichi + intfloat/multilingual-e5-large` | 1024 | Fusion pondérée Min-Max (0.1 BM25 + 0.9 e5-large) | BM25 + Wang et al. (2024) | Chaîne hybride sans jina : licence 100 % commerciale, latence réduite |
 | Chaîne complète (Hybride BM25+e5-large + Cross-Encoder jina) | `BM25 enrichi + intfloat/multilingual-e5-large + jinaai/jina-reranker-v2-base-multilingual` | 1024 | Hybride top-15 puis reclassement conjoint Cross-Encoder (sigmoïde) | Wang et al. (2024) + Jina AI (2024), jina-reranker-v2 | Chaîne complète avec reclassement : licence non commerciale due à jina-reranker-v2 |
 
-### Fiches détaillées par modèle (critères de l'Annexe A)
+### Fiches détaillées par modèle
 
 #### Ref 2 : BM25 brut (`rank-bm25 (BM25Okapi)`)
 - **Données d'entraînement** : Aucun pré-entraînement externe (statistiques IDF calculées uniquement sur les 441 articles du Code).
@@ -110,6 +110,6 @@ Nous évaluons ici la recherche d'articles sur la loi n° 013-2026/ALP du 6 mai 
 
 ## 3. Justification méthodologique
 
-- **Transfert progressif et affinage** : Nous conservons d'abord les bi-encodeurs pré-entraînés gelés pour une comparaison directe en performance, coût et latence, puis évaluons scientifiquement le transfert progressif (extracteur gelé, tête légère seule, affinage partiel des 2 dernières couches et affinage complet) dans src/retrieval/affinage.py (reports/affinage_embeddings.md) sur les 5 plis du J4 (~112 questions dans_le_champ par pli d'entraînement contre 441 articles) afin de mesurer le compromis réel entre gain bootstrap et risque de surapprentissage.
+- **Transfert progressif et affinage** : Nous conservons d'abord les bi-encodeurs pré-entraînés gelés pour une comparaison directe en performance, coût et latence, puis évaluons scientifiquement le transfert progressif (extracteur gelé, tête légère seule, affinage partiel des 2 dernières couches et affinage complet) dans src/retrieval/affinage.py (reports/affinage_embeddings.md) sur les 5 plis groupés par famille (environ 112 questions dans_le_champ par pli d'entraînement contre 441 articles) afin de mesurer le compromis réel entre gain bootstrap et risque de surapprentissage.
 - **Exclusion de `camembert-base` brut** : Nous avons écarté camembert-base brut (pré-entraîné pour prédire des mots masqués) en extracteur gelé, car son espace vectoriel n'est pas adapté à la recherche asymétrique (question courte vers article long) sans des milliers de paires d'entraînement, à la différence des modèles de plongements multilingues entraînés par apprentissage contrastif.
 - **Strict respect du protocole** : Toutes les mesures de qualité et de latence sont réalisées exclusivement sur validation.json (5 plis StratifiedGroupKFold groupés par famille_id, graine 42), sans aucun accès à test.json. Les intervalles de confiance à 95 % sont estimés par bootstrap apparié tiré par famille (10 000 tirages) face à BM25 enrichi.

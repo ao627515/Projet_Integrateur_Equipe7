@@ -290,7 +290,7 @@ class TestComparaisonEmbeddings(unittest.TestCase):
 
             md_text = md_path.read_text(encoding="utf-8")
             self.assertIn("Comparaison des modèles de plongements pré-entraînés contre BM25", md_text)
-            self.assertIn("Fiches détaillées par modèle (critères de l'Annexe A)", md_text)
+            self.assertIn("Fiches détaillées par modèle", md_text)
             self.assertIn("https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", md_text)
             self.assertIn("Données d'entraînement", md_text)
             self.assertIn("Version plus légère / alternative", md_text)

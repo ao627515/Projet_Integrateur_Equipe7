@@ -1,4 +1,4 @@
-# Expérience de transfert progressif : extracteur gelé vs affinage (Tâche A3)
+# Expérience de transfert progressif : extracteur gelé vs affinage
 
 - **Modèle léger évalué** : `intfloat/multilingual-e5-small` (licence `MIT`, usage commercial : Oui).
 - **Jeu évalué** : `validation.json` uniquement (140 `dans_le_champ`, 105 `aveugle`, 441 articles ; zéro accès à `test.json`).
@@ -42,4 +42,4 @@
 
 - **Gain statistiquement établi sur le modèle léger** : `E3_complet` atteint 63.8 % contre 39.0 % pour `E0_gele` (+24.8 pts [+14.3 ; +35.2] (gain établi)).
 - **Comparaison face au modèle dense lourd gelé (`multilingual-e5-large`)** : écart de +0.0 pts sur `Succès@5 aveugle`.
-- **Arbitrage coût / performance (Séance 7, section 7)** : tout gain éventuel doit être mis en balance avec le coût d'entraînement, le risque de mémorisation sur ~112 questions par pli et la disponibilité du matériel.
+- **Arbitrage coût / performance** : tout gain éventuel doit être mis en balance avec le coût d'entraînement, le risque de mémorisation sur environ 112 questions par pli et la disponibilité du matériel.

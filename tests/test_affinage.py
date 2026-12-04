@@ -1,4 +1,4 @@
-"""Tests unitaires hors-ligne pour le module d'affinage progressif (Tâche A3)."""
+"""Tests unitaires hors-ligne pour le module d'affinage progressif."""
 
 from __future__ import annotations
 
@@ -159,7 +159,7 @@ def _sample_validation() -> list[dict[str, Any]]:
 
 
 class TestAffinage(unittest.TestCase):
-    """Vérifie le protocole scientifique A3 sans téléchargement ni GPU."""
+    """Vérifie le protocole d'affinage progressif sans téléchargement ni GPU."""
 
     def test_rejects_test_dataset_and_invalid_cli_args(self) -> None:
         cfg = AffinageConfig(validation_path=DEFAULT_TEST_PATH)

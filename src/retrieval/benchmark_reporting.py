@@ -181,7 +181,7 @@ def render_markdown_report(
     lines.extend(
         [
             "",
-            "## 2. Fiches des modèles pré-entraînés (Annexe A)",
+            "## 2. Fiches des modèles pré-entraînés",
             "",
             "| Système | Modèle exact | Dim. | Prétraitement attendu | Citation / Source | Remarque |",
             "| :--- | :--- | :---: | :--- | :--- | :--- |",
@@ -193,7 +193,7 @@ def render_markdown_report(
             f"| {r.label} | `{r.model_id}` | {dim_str} | {r.pretraitement} | {r.source_citation} | {r.notes} |"
         )
 
-    lines.extend(["", "### Fiches détaillées par modèle (critères de l'Annexe A)", ""])
+    lines.extend(["", "### Fiches détaillées par modèle", ""])
     for r in results:
         card_fallback = MODEL_CARDS.get(r.system_id)
         donnees = r.donnees_entrainement or (card_fallback.donnees_entrainement if card_fallback else "") or "Non renseigné"

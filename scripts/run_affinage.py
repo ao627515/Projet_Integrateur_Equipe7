@@ -1,4 +1,4 @@
-"""Interface en ligne de commande pour l'expérience de transfert progressif (Tâche A3)."""
+"""Interface en ligne de commande pour l'expérience de transfert progressif."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Compare 4 régimes de transfert (E0 gelé, E1 tête légère, E2 partiel, E3 complet) "
-            "sur validation.json (5 plis J4) avec surveillance du surapprentissage."
+            "sur validation.json (5 plis groupés par famille) avec surveillance du surapprentissage."
         )
     )
     parser.add_argument("--model", default=DEFAULT_FINETUNE_MODEL, help="Identifiant Hugging Face du modèle léger.")
@@ -100,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Erreur d'exécution : {exc}", file=sys.stderr)
         return 2
 
-    print("\n=== Résumé A3 : Extracteur gelé vs affinage ===")
+    print("\n=== Résumé transfert progressif : extracteur gelé vs affinage ===")
     for row in payload["summaries"]:
         print(
             f"- {row['regime']:16s} | Succès@5={row['succes5_aveugle']:5.1f}% "
