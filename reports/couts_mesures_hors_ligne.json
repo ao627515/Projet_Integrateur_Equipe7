@@ -1,0 +1,88 @@
+{
+  "date_utc": "2026-12-04T00:06:35+00:00",
+  "jeu": "validation.json",
+  "materiel": {
+    "processeur": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+    "coeurs_physiques": 4,
+    "coeurs_logiques": 8,
+    "ram_totale_go": 21.2,
+    "systeme": "Windows 10",
+    "python": "3.11.7"
+  },
+  "mode_hors_ligne": true,
+  "duree_chargement_et_indexation_s": 782.7,
+  "taille_modeles_disque_mo": 3227.4,
+  "ram_avant_chargement": {
+    "ram_actuelle_mo": 401.6,
+    "ram_pic_mo": 403.7
+  },
+  "ram_apres_mesure": {
+    "ram_actuelle_mo": 6954.6,
+    "ram_pic_mo": 7351.4
+  },
+  "latence_recherche_hybride_sans_cross_encoder": {
+    "n": 60,
+    "moyenne_s": 0.64,
+    "mediane_s": 0.48,
+    "p95_s": 1.33,
+    "max_s": 1.58,
+    "part_au_dela_seuil_pct": 0.0
+  },
+  "latence_recherche_seule": {
+    "n": 60,
+    "moyenne_s": 13.92,
+    "mediane_s": 12.89,
+    "p95_s": 27.04,
+    "max_s": 38.0,
+    "part_au_dela_seuil_pct": 60.0
+  },
+  "licences": [
+    {
+      "composant": "intfloat/multilingual-e5-large (embeddings)",
+      "licence": "MIT",
+      "usage_commercial": "oui",
+      "execution": "locale"
+    },
+    {
+      "composant": "jinaai/jina-reranker-v2-base-multilingual (Cross-Encoder)",
+      "licence": "CC-BY-NC-4.0",
+      "usage_commercial": "non (usage non commercial seulement)",
+      "execution": "locale"
+    },
+    {
+      "composant": "BM25 enrichi (code du dépôt)",
+      "licence": "code de l'équipe",
+      "usage_commercial": "oui",
+      "execution": "locale"
+    },
+    {
+      "composant": "fastembed / onnxruntime",
+      "licence": "Apache-2.0 / MIT",
+      "usage_commercial": "oui",
+      "execution": "locale"
+    },
+    {
+      "composant": "anthropic/claude-haiku-5-5 (2e filtre de refus)",
+      "licence": "API payante, conditions d'utilisation Anthropic",
+      "usage_commercial": "oui, payant",
+      "execution": "service hébergé à l'étranger (réseau obligatoire)"
+    }
+  ],
+  "latence_avec_llm_estimee": {
+    "n": 60,
+    "moyenne_s": 21.25,
+    "mediane_s": 20.44,
+    "p95_s": 35.65,
+    "max_s": 52.66,
+    "part_au_dela_seuil_pct": 95.0
+  },
+  "cout_api_validation_au_tarif_haiku": {
+    "nb_questions_observees": 189,
+    "nb_appels_llm": 158,
+    "part_questions_envoyees_llm_pct": 83.6,
+    "jetons_entree_moyens_par_appel": 1457.0,
+    "jetons_sortie_moyens_par_appel": 367.0,
+    "cout_observe_dollars": 0.052,
+    "cout_pour_100_questions_dollars": 0.0275
+  }
+}
