@@ -15,6 +15,13 @@ from src.generation.prompts import (
     SYSTEM_PROMPT_VERSION,
     build_verification_user_prompt,
 )
+from src.generation.safety import (
+    PiiCheckResult,
+    SafetyDecision,
+    check_illicit_request,
+    detect_and_redact_pii,
+    validate_question_text,
+)
 from src.generation.schemas import (
     ActionType,
     CascadeDecisionDTO,
@@ -48,13 +55,18 @@ __all__ = [
     "LLMConfigDTO",
     "LLMRefusalVerifier",
     "LiteLLMBackend",
+    "PiiCheckResult",
     "ReasoningEffortType",
     "RoutingStrategyType",
     "SYSTEM_PROMPT",
     "SYSTEM_PROMPT_VERSION",
+    "SafetyDecision",
     "build_verification_user_prompt",
+    "check_illicit_request",
     "configure_llm_file_logging",
+    "detect_and_redact_pii",
     "has_provider_api_key",
     "load_llm_config",
     "try_build_cascade_assistant",
+    "validate_question_text",
 ]

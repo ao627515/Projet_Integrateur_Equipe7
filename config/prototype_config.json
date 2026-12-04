@@ -1,0 +1,38 @@
+{
+  "default_profile": "standard",
+  "profiles": {
+    "standard": {
+      "retrieval_mode": "hybrid_dense",
+      "embedding_model": "intfloat/multilingual-e5-large",
+      "bm25_weight": 0.1,
+      "dense_weight": 0.9,
+      "use_reranker": true,
+      "reranker_model": "jinaai/jina-reranker-v2-base-multilingual",
+      "reranker_candidates": 15,
+      "stage1_max_false_refusal_rate": 0.04,
+      "stage1_c_reg": 0.1
+    },
+    "cpu": {
+      "retrieval_mode": "hybrid_dense",
+      "embedding_model": "intfloat/multilingual-e5-large",
+      "bm25_weight": 0.1,
+      "dense_weight": 0.9,
+      "use_reranker": false,
+      "reranker_model": null,
+      "reranker_candidates": 15,
+      "stage1_max_false_refusal_rate": 0.04,
+      "stage1_c_reg": 0.1
+    },
+    "light": {
+      "retrieval_mode": "hybrid_dense",
+      "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "bm25_weight": 0.1,
+      "dense_weight": 0.9,
+      "use_reranker": false,
+      "reranker_model": null,
+      "reranker_candidates": 15,
+      "stage1_max_false_refusal_rate": 0.04,
+      "stage1_c_reg": 0.1
+    }
+  }
+}
