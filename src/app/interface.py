@@ -1,0 +1,214 @@
+"""Interface web Streamlit sobre et responsive (API FastAPI ou mode local)."""
+
+from __future__ import annotations
+
+import html
+
+import streamlit as st
+
+from src.app.client import (
+    ApiAssistantClient,
+    BackendClientError,
+    resolve_api_base_url,
+)
+from src.app.design_system import (
+    build_app_css,
+    render_confidence_chip,
+    render_disclaimer_box,
+    render_header,
+    render_status_badge,
+)
+from src.app.schemas import (
+    LEGAL_DISCLAIMER,
+    AskResponseDTO,
+    HealthResponseDTO,
+    ServiceMode,
+)
+from src.app.service import AssistantService
+from src.common.constants import DEFAULT_TOP_K, MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
+from src.generation.safety import validate_question_text
+
+_QUICK_EXAMPLES: tuple[tuple[str, str], ...] = (
+    (
+        "Période d'essai",
+        "Combien de fois peut-on renouveler une période d'essai et sous quelle forme ?",
+    ),
+    (
+        "Préavis licenciement",
+        "Quel est le délai de préavis en cas de licenciement d'un salarié ?",
+    ),
+    (
+        "Congés payés",
+        "Quelle est la durée annuelle des congés payés et comment est calculée l'allocation ?",
+    ),
+)
+
+
+@st.cache_resource(show_spinner=False)
+def _load_cached_service() -> AssistantService:
+    return AssistantService.from_artifacts()
+
+
+def _resolve_backend() -> tuple[ApiAssistantClient | AssistantService, str]:
+    """Connecte l'interface à l'API FastAPI si active, sinon au service local."""
+    api_url = resolve_api_base_url()
+    if api_url:
+        return ApiAssistantClient(api_url), f"API ({api_url})"
+    return _load_cached_service(), "Local embarqué"
+
+
+def _set_example_question(text: str) -> None:
+    st.session_state["question_input"] = text
+
+
+def _render_health_bar(health: HealthResponseDTO, backend_label: str) -> None:
+    meta = health.model_metadata
+    profile = html.escape(health.profile_name)
+    emb = html.escape(str(meta.get("embedding_model") or "BM25 uniquement"))
+    licence = html.escape(str(meta.get("licence") or "Non spécifiée"))
+    articles_n = health.articles_count
+    llm_state = (
+        "Synthèse IA active"
+        if health.llm_ready
+        else "Mode articles seuls (sans clé API)"
+    )
+    st.markdown(
+        '<div class="app-meta-bar">'
+        f"<strong>Profil :</strong> {profile} | "
+        f"<strong>Modèle :</strong> {emb} ({licence}) | "
+        f"<strong>Corpus :</strong> {articles_n} articles | "
+        f"<strong>Backend :</strong> {html.escape(backend_label)} | "
+        f"<strong>État :</strong> {html.escape(llm_state)}"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _render_response(resp: AskResponseDTO) -> None:
+    badges = (
+        '<div class="app-badges-row">'
+        f"{render_status_badge(resp.action)}"
+        f"{render_confidence_chip(resp.confiance_documentaire, resp.prob_hors_champ)}"
+        f'<span class="app-latency">Temps : {resp.latency_ms:.0f} ms</span>'
+        "</div>"
+    )
+    st.markdown(badges, unsafe_allow_html=True)
+
+    for warn in resp.avertissements:
+        st.warning(warn)
+
+    safe_answer = html.escape(resp.reponse).replace("\n", "<br>")
+    st.markdown(
+        f'<div class="app-answer-box">{safe_answer}</div>',
+        unsafe_allow_html=True,
+    )
+
+    if resp.articles:
+        st.subheader("Extraits officiels consultés")
+        for idx, art in enumerate(resp.articles):
+            pages = ", ".join(art.pages_pdf) if art.pages_pdf else "n.c."
+            cites_tag = " [cité]" if art.numero in resp.articles_cites else ""
+            title = (
+                f"Article {art.numero}{cites_tag} | {art.section or art.chapitre} "
+                f"(score {art.score:.3f}, {pages})"
+            )
+            with st.expander(
+                title, expanded=(idx == 0 and resp.mode_effectif == "articles_seulement")
+            ):
+                if art.titre:
+                    st.caption(f"{art.titre} / {art.chapitre}")
+                st.write(art.texte)
+
+    st.markdown(render_disclaimer_box(resp.mention_legale), unsafe_allow_html=True)
+
+
+def main() -> None:
+    """Point d'entrée principal de l'interface Streamlit."""
+    st.set_page_config(
+        page_title="Code du travail 2026 | Assistant documentaire",
+        layout="centered",
+    )
+    st.markdown(build_app_css(), unsafe_allow_html=True)
+    st.markdown(
+        render_header(
+            "Code du travail 2026",
+            "Assistant documentaire sur la loi n° 013-2026/ALP (Burkina Faso)",
+        ),
+        unsafe_allow_html=True,
+    )
+
+    try:
+        backend, backend_label = _resolve_backend()
+        health = backend.health()
+    except (FileNotFoundError, ValueError, RuntimeError, BackendClientError) as exc:
+        st.error(
+            f"Impossible de démarrer le service : {exc}\n\n"
+            "Vérifiez les artefacts (`python -m src.app.build_index`) ou l'API (`uvicorn src.app.api:app`)."
+        )
+        st.stop()
+        return
+
+    _render_health_bar(health, backend_label)
+
+    ex_cols = st.columns(len(_QUICK_EXAMPLES))
+    for col, (label, sample_q) in zip(ex_cols, _QUICK_EXAMPLES):
+        with col:
+            st.button(
+                label,
+                key=f"ex_{label}",
+                use_container_width=True,
+                on_click=_set_example_question,
+                args=(sample_q,),
+            )
+
+    question = st.text_area(
+        "Votre question juridique",
+        key="question_input",
+        placeholder="Exemple : Combien de fois peut-on renouveler une période d'essai ?",
+        max_chars=MAX_QUESTION_LENGTH,
+        height=115,
+        help=f"Entre {MIN_QUESTION_LENGTH} et {MAX_QUESTION_LENGTH} caractères, sans données personnelles.",
+    )
+
+    mode_labels = {
+        "Complet (avec synthèse IA)": "complet",
+        "Hors connexion (articles officiels uniquement)": "articles_seulement",
+    }
+    ctrl_left, ctrl_right = st.columns([3, 1], vertical_alignment="bottom")
+    with ctrl_left:
+        selected_label = st.radio(
+            "Mode de consultation",
+            options=list(mode_labels.keys()),
+            index=0 if health.llm_ready else 1,
+            horizontal=True,
+        )
+    with ctrl_right:
+        submitted = st.button("Rechercher", type="primary", use_container_width=True)
+
+    mode_value: ServiceMode = mode_labels[selected_label]  # type: ignore[assignment]
+
+    if submitted:
+        check = validate_question_text(question)
+        if not check.allowed:
+            st.warning(check.user_message)
+        else:
+            with st.spinner(f"Recherche dans les {health.articles_count} articles officiels..."):
+                try:
+                    response = backend.ask(question, mode=mode_value, top_k=DEFAULT_TOP_K)
+                except ValueError as exc:
+                    st.warning(str(exc))
+                except BackendClientError as exc:
+                    st.error(str(exc))
+                except Exception as exc:
+                    st.error(
+                        f"Une erreur inattendue est survenue ({type(exc).__name__}). "
+                        "Réessayez ou basculez vers le mode Hors connexion."
+                    )
+                else:
+                    _render_response(response)
+    else:
+        st.markdown(render_disclaimer_box(LEGAL_DISCLAIMER), unsafe_allow_html=True)
+
+
+if __name__ == "__main__":
+    main()
