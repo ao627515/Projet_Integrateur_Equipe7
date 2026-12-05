@@ -393,6 +393,13 @@ class AppArtifactsTests(unittest.TestCase):
                 card = load_model_card(summary.model_card_path)
                 self.assertEqual(card["profile_name"], prof_name)
                 self.assertEqual(card["versions"]["prompt_version"], SYSTEM_PROMPT_VERSION)
+                self.assertIsInstance(card["versions"]["python"], str)
+                self.assertTrue(card["versions"]["python"])
+                libs = card["versions"]["libraries"]
+                for pkg in ("numpy", "scikit-learn", "fastapi", "streamlit"):
+                    self.assertIn(pkg, libs)
+                    self.assertIsInstance(libs[pkg], str)
+                    self.assertTrue(libs[pkg])
 
     def test_guard_blocks_test_dataset_and_cli_ux_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

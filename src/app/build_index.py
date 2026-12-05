@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as pkg_version
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -45,6 +48,36 @@ from src.common.paths import (
 from src.generation.prompts import SYSTEM_PROMPT_VERSION
 from src.retrieval.journal import get_git_commit
 from src.retrieval.schemas import load_articles_dto
+
+
+TRACKED_RUNTIME_LIBRARIES: tuple[str, ...] = (
+    "numpy",
+    "scikit-learn",
+    "rank-bm25",
+    "fastembed",
+    "torch",
+    "pydantic",
+    "litellm",
+    "fastapi",
+    "uvicorn",
+    "streamlit",
+)
+
+
+def collect_runtime_versions(
+    libraries: Sequence[str] = TRACKED_RUNTIME_LIBRARIES,
+) -> dict[str, Any]:
+    """Collecte la version de Python et des bibliothèques clés de l'environnement."""
+    lib_versions: dict[str, str | None] = {}
+    for pkg in libraries:
+        try:
+            lib_versions[pkg] = pkg_version(pkg)
+        except PackageNotFoundError:
+            lib_versions[pkg] = None
+    return {
+        "python": platform.python_version(),
+        "libraries": lib_versions,
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +193,7 @@ def build_prototype_artifacts(
             "prompt_version": SYSTEM_PROMPT_VERSION,
             "git_commit": get_git_commit(PROJECT_ROOT),
             "built_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            **collect_runtime_versions(),
         },
         "data_fingerprints": {
             "corpus_sha256": corpus_sha,
