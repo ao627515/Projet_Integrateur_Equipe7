@@ -1,4 +1,4 @@
-"""Audit de fidélité B4 : fusion des annotations, accord entre annotateurs et bilan.
+"""Audit de fidélité : fusion des annotations, accord entre annotateurs et bilan.
 
 Chaque annotateur exporte son CSV depuis l'interface HTML
 (ex. `audit_fidelite_validation_30_annot1.csv`). Ce module :
@@ -267,7 +267,7 @@ def ecrire_csv(lignes: list[dict[str, str]], chemin: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fusion et accord des annotations de fidélité (B4).")
+    parser = argparse.ArgumentParser(description="Fusion et accord des annotations de fidélité.")
     parser.add_argument("base", type=Path, help="CSV d'audit d'origine (ex. reports/audit_fidelite_validation_30.csv)")
     parser.add_argument("exports", type=Path, nargs="+", help="CSV exportés depuis l'interface HTML")
     args = parser.parse_args()

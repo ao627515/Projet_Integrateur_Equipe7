@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Point d'entrée CLI léger pour l'export de l'audit manuel de fidélité LLM (B4)."""
+"""Point d'entrée CLI léger pour l'export de l'audit manuel de fidélité LLM."""
 
 from __future__ import annotations
 

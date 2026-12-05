@@ -16,7 +16,12 @@ import argparse
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
 
 from docx import Document
 from docx.enum.section import WD_ORIENT
@@ -27,10 +32,12 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Emu, Pt, RGBColor
 
-RACINE = Path(__file__).resolve().parents[1]
-SOURCE = RACINE / "reports" / "rapport_evaluation.md"
-SORTIE = RACINE.parent / "livrables_J5" / "rapport_evaluation_J5.docx"
-EN_TETE = "Equipe 7 : Evaluation intermédiaire (J5)"
+from src.common.paths import PROJECT_ROOT, REPORTS_DIR
+
+RACINE = PROJECT_ROOT
+SOURCE = REPORTS_DIR / "rapport_evaluation.md"
+SORTIE = PROJECT_ROOT.parent / "livrables_rapport" / "rapport_evaluation.docx"
+EN_TETE = "Assistant Code du travail burkinabè - Évaluation"
 
 LARGEUR_UTILE_CM = 21.0 - 2 * 2.5
 LARGEUR_FIGURE_MAX_CM = 15.0
@@ -48,8 +55,6 @@ MAJUSCULES_SANS_ACCENT = str.maketrans(
      "Î": "I", "Ï": "I", "Ô": "O", "Ö": "O", "Ù": "U", "Û": "U", "Ü": "U"}
 )
 
-
-# ---------------------------------------------------------------- règles de texte
 
 def regles_texte(texte: str) -> str:
     """Majuscules sans accent, pas de tiret cadratin, espace insécable avant %."""
@@ -96,8 +101,6 @@ def ajouter_texte_formate(paragraphe, texte: str, gras_force: bool = False) -> N
             i += 1
     vider()
 
-
-# ---------------------------------------------------------------- styles
 
 def regler_police(style, nom: str, taille: float, gras: bool | None = None, italique: bool | None = None) -> None:
     """Police du style, y compris pour les jeux de caractères asiatiques et complexes."""
@@ -193,9 +196,7 @@ def configurer_styles(document) -> None:
         regler_paragraphe(style, WD_ALIGN_PARAGRAPH.CENTER, 1.0, 0, 0)
 
 
-# ---------------------------------------------------------------- page
-
-def configurer_page(document) -> None:
+def configurer_page(document, en_tete_texte: str = EN_TETE) -> None:
     section = document.sections[0]
     section.orientation = WD_ORIENT.PORTRAIT
     section.page_width = Cm(21.0)
@@ -206,7 +207,7 @@ def configurer_page(document) -> None:
     entete = section.header.paragraphs[0]
     entete.style = document.styles["Header"]
     entete.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    entete.add_run(EN_TETE)
+    entete.add_run(en_tete_texte)
 
     pied = section.footer.paragraphs[0]
     pied.style = document.styles["Footer"]
@@ -222,8 +223,6 @@ def configurer_page(document) -> None:
             instruction.text = texte
             run._r.append(instruction)
 
-
-# ---------------------------------------------------------------- blocs
 
 def cellules(ligne: str) -> list[str]:
     return [c.strip() for c in ligne.strip().strip("|").split("|")]
@@ -385,14 +384,12 @@ def convertir(source: Path, sortie: Path) -> Path:
     vider_paragraphe()
     vider_figures()
 
-    document.core_properties.title = "Rapport d'évaluation finale sur le jeu de test"
-    document.core_properties.author = "Equipe 7"
+    document.core_properties.title = "Rapport d'évaluation sur le jeu de test"
+    document.core_properties.author = "Assistant Code du travail 2026"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     document.save(str(sortie))
     return sortie
 
-
-# ---------------------------------------------------------------- PDF
 
 def convertir_pdf(docx: Path) -> Path:
     """LibreOffice si présent, sinon Microsoft Word (Windows) via PowerShell."""
@@ -422,16 +419,20 @@ def compter_pages(pdf: Path) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--source", type=Path, default=SOURCE)
+    parser.add_argument("--source", "--entree", dest="source", type=Path, default=SOURCE)
     parser.add_argument("--sortie", type=Path, default=SORTIE)
     parser.add_argument("--pdf", action="store_true", help="convertit aussi en PDF et compte les pages")
     args = parser.parse_args()
 
-    docx = convertir(args.source, args.sortie.resolve())
-    print(f"Word : {docx}")
-    if args.pdf:
-        pdf = convertir_pdf(docx)
-        print(f"PDF : {pdf} | {compter_pages(pdf)} pages")
+    try:
+        docx = convertir(args.source, args.sortie.resolve())
+        print(f"Word : {docx}")
+        if args.pdf:
+            pdf = convertir_pdf(docx)
+            print(f"PDF : {pdf} | {compter_pages(pdf)} pages")
+    except (FileNotFoundError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        print(f"Erreur d'export : {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
 
 
 if __name__ == "__main__":

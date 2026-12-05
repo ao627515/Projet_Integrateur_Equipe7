@@ -1,9 +1,9 @@
-"""Script CLI de recalibrage hors-pli du filtre de refus amont (Jalon J6).
+"""Script CLI de recalibrage hors-pli du filtre de refus amont.
 
-Exécute le recalibrage sur ``validation.json`` (5 plis J4, garde-fou anti-test),
+Exécute le recalibrage sur ``validation.json`` (5 plis groupés par famille, garde-fou anti-test),
 met en cache les 6 features extraites dans ``scratch/stage1_validation_features_cache.json``,
 génère la figure ``reports/figures/fig_recalibrage_refus_validation.png`` et affiche
-le tableau Markdown (``format_recalibration_records``) prêt à coller dans la PR.
+le tableau Markdown (``format_recalibration_records``).
 
 Usage :
     python scripts/run_recalibrage_refus.py
@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
+from src.common.constants import DEFAULT_BOOTSTRAP_ITERATIONS
 from src.common.paths import (
     DEFAULT_CORPUS_PATH,
     DEFAULT_STAGE1_FEATURES_CACHE_PATH,
@@ -22,7 +24,6 @@ from src.common.paths import (
     FIGURES_DIR,
 )
 from src.evaluation.recalibrage_refus import (
-    DEFAULT_BOOTSTRAP_ITERATIONS,
     DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT,
     format_recalibration_records,
     run_recalibrage_from_retrievers,
@@ -34,7 +35,7 @@ from src.retrieval.selected_pipeline import build_selected_retrieval_pipeline
 def _format_markdown_table(records: list[dict[str, object]]) -> str:
     header = (
         "| Configuration | Retenue | Faux refus OOF [IC 95 %] | Refus HC OOF [IC 95 %] | "
-        "Δ Faux refus vs J5 [IC 95 %] | Δ Refus HC vs J5 [IC 95 %] | "
+        "Δ Faux refus vs réf. [IC 95 %] | Δ Refus HC vs réf. [IC 95 %] | "
         "Prudence doute | AUC-ROC | Brier OOF | τ_doute / τ_refus | Params | Durée (ms) |"
     )
     sep = "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
@@ -53,8 +54,8 @@ def _format_markdown_table(records: list[dict[str, object]]) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Recalibrage OOF du filtre de refus amont (J6).")
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Recalibrage hors-pli du filtre de refus amont.")
     parser.add_argument(
         "--validation-path",
         type=Path,
@@ -93,25 +94,29 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    articles = load_articles_dto(DEFAULT_CORPUS_PATH)
-    pipeline = build_selected_retrieval_pipeline()
-    pipeline.index(articles)
+    try:
+        articles = load_articles_dto(DEFAULT_CORPUS_PATH)
+        pipeline = build_selected_retrieval_pipeline()
+        pipeline.index(articles)
 
-    report = run_recalibrage_from_retrievers(
-        dense_retriever=pipeline.dense_retriever,
-        bm25_retriever=pipeline.bm25_retriever,
-        rerank_retriever=pipeline.rerank_retriever,
-        validation_path=args.validation_path,
-        features_cache_path=args.features_cache,
-        target_max_faux_refus_pct=args.target_faux_refus,
-        bootstrap_iterations=args.bootstrap,
-        figure_path=args.figure_path,
-        save_figure=True,
-    )
+        report = run_recalibrage_from_retrievers(
+            dense_retriever=pipeline.dense_retriever,
+            bm25_retriever=pipeline.bm25_retriever,
+            rerank_retriever=pipeline.rerank_retriever,
+            validation_path=args.validation_path,
+            features_cache_path=args.features_cache,
+            target_max_faux_refus_pct=args.target_faux_refus,
+            bootstrap_iterations=args.bootstrap,
+            figure_path=args.figure_path,
+            save_figure=True,
+        )
+    except (FileNotFoundError, PermissionError, ValueError, RuntimeError) as exc:
+        print(f"Erreur de recalibrage : {exc}", file=sys.stderr)
+        return 2
 
     records = format_recalibration_records(report)
     print("\n=== CONFIGURATION RETENUE ===")
-    print(f"Référence J5 : {report.reference_label}")
+    print(f"Référence    : {report.reference_label}")
     print(f"Retenue      : {report.selected_label}")
     print(f"Cible amont  : <= {report.target_max_faux_refus_pct:.1f} % faux refus")
     print(f"Figure       : {report.figure_path}")
@@ -142,5 +147,8 @@ def main() -> None:
         )
 
 
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

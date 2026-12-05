@@ -17,7 +17,12 @@ from src.common.constants import (
     DEFAULT_TOP_K,
 )
 from src.common.io import atomic_write_text
-from src.common.paths import DEFAULT_JOURNAL_PATH, PROJECT_ROOT, REPORTS_DIR
+from src.common.paths import (
+    DEFAULT_JOURNAL_PATH,
+    DEFAULT_TEST_RAW_RESULTS_PATH,
+    PROJECT_ROOT,
+    REPORTS_DIR,
+)
 from src.evaluation.preflight import PreflightReportDTO
 from src.evaluation.stage2_validation import append_stage2_cache, load_stage2_cache
 from src.evaluation.test_loader import TestQuestionDTO
@@ -32,7 +37,7 @@ from src.retrieval.journal import build_stamp, get_git_commit, write_journal_csv
 from src.retrieval.schemas import ArticleDTO, ExperimentRowDTO
 from src.retrieval.selected_pipeline import SelectedRetrievalPipeline
 
-DEFAULT_RAW_TEST_RESULTS_PATH: Path = REPORTS_DIR / "resultats_bruts_test.json"
+DEFAULT_RAW_TEST_RESULTS_PATH: Path = DEFAULT_TEST_RAW_RESULTS_PATH
 DEFAULT_TEST_CSV_RESULTS_PATH: Path = REPORTS_DIR / "resultats_test_par_question.csv"
 DEFAULT_TEST_STAGE2_CACHE_PATH: Path = REPORTS_DIR / "test_stage2_cache.jsonl"
 

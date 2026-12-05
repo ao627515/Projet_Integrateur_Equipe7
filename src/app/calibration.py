@@ -27,9 +27,9 @@ from src.retrieval.evaluation import (
     summarize_from_item_scores,
 )
 from src.retrieval.refusal_benchmark import (
-    _calibrate_prob_thresholds,
-    _statut_champ,
+    calibrate_prob_thresholds,
     decide_prob_action,
+    extract_statut_champ,
 )
 from src.retrieval.representations import extract_question_text
 
@@ -87,7 +87,7 @@ def fit_and_calibrate_stage1_pipeline(
         ],
         dtype=float,
     )
-    tau_doute, tau_refus = _calibrate_prob_thresholds(
+    tau_doute, tau_refus = calibrate_prob_thresholds(
         p_train,
         [statuts[i] for i in indices],
         profile.stage1_max_false_refusal_rate,
@@ -106,7 +106,7 @@ def resolve_validation_folds(
             validation_items, n_splits=n_splits, random_state=DEFAULT_RANDOM_STATE
         )
     except ValueError:
-        statuts = [_statut_champ(it) for it in validation_items]
+        statuts = [extract_statut_champ(it) for it in validation_items]
         cv = StratifiedKFold(n_splits=2, shuffle=True, random_state=DEFAULT_RANDOM_STATE)
         return [(tr, va) for tr, va in cv.split(np.zeros(n_items), statuts)]
 
@@ -117,7 +117,7 @@ def extract_validation_signals(
     folds: Sequence[tuple[np.ndarray, np.ndarray]],
 ) -> tuple[np.ndarray, list[str], dict[str, Any]]:
     """Extrait les signaux Stage 1 et mesure rappel@5 et latences sur validation."""
-    statuts = [_statut_champ(it) for it in validation_items]
+    statuts = [extract_statut_champ(it) for it in validation_items]
     schema = bundle.profile.feature_schema
     q_texts = [extract_question_text(it) for it in validation_items]
 

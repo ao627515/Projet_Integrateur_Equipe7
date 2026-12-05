@@ -29,18 +29,18 @@ from src.generation.schemas import ActionType, GenerationRequestDTO
 from src.retrieval.base import BaseRetriever, QueryInput, build_search_result
 from src.retrieval.bm25 import BM25Retriever
 from src.retrieval.catalog import (
-    _build_rep_configs,
-    _make_hybrid_semantic,
+    build_rep_configs,
     build_semantic_retriever,
+    make_hybrid_semantic,
 )
 from src.retrieval.config import RetrievalExperimentConfig
 from src.retrieval.evaluation import read_field
 from src.retrieval.fusion import WeightedMinMaxFusion
 from src.retrieval.refusal_benchmark import (
-    _calibrate_prob_thresholds,
-    _distribution_stats,
-    _statut_champ,
+    calibrate_prob_thresholds,
     decide_prob_action,
+    distribution_stats,
+    extract_statut_champ,
 )
 from src.retrieval.representations import extract_question_text
 from src.retrieval.reranker import RerankerBackend, RerankRetriever
@@ -108,8 +108,8 @@ def extract_stage1_refusal_features(
     rerank_scores: np.ndarray,
 ) -> np.ndarray:
     """Extrait les 6 indicateurs numériques du filtre amont (dense, BM25 et Cross-Encoder)."""
-    d_s1, _, _, _, _, d_z1 = _distribution_stats(dense_scores)
-    _, _, _, _, _, b_z1 = _distribution_stats(bm25_scores)
+    d_s1, _, _, _, _, d_z1 = distribution_stats(dense_scores)
+    _, _, _, _, _, b_z1 = distribution_stats(bm25_scores)
 
     c_arr = np.asarray(rerank_scores, dtype=float)
     pos_c = np.sort(c_arr[c_arr > 0.0])[::-1] if np.any(c_arr > 0.0) else np.zeros(1)
@@ -177,7 +177,7 @@ class Stage1RefusalFilter:
         if not validation_items:
             raise ValueError("validation_items ne peut pas être vide pour calibrer le filtre amont.")
 
-        statuts = [_statut_champ(item) for item in validation_items]
+        statuts = [extract_statut_champ(item) for item in validation_items]
         cache_path = features_cache_path if features_cache_path is not None else self.features_cache_path
         cache_sig = hashlib.sha256(
             json.dumps(
@@ -279,7 +279,7 @@ class Stage1RefusalFilter:
             ],
             dtype=float,
         )
-        tau_doute, tau_refus = _calibrate_prob_thresholds(
+        tau_doute, tau_refus = calibrate_prob_thresholds(
             p_train,
             statuts,
             self.max_false_refusal_rate,
@@ -441,7 +441,7 @@ def build_selected_retrieval_pipeline(
     """Construit le pipeline retenu prêt à être indexé, calibré sur validation et exécuté."""
     sel_cfg = config or SelectedRetrievalConfig()
     ret_cfg = retrieval_config or RetrievalExperimentConfig()
-    _, enriched_cfg, _ = _build_rep_configs()
+    _, enriched_cfg, _ = build_rep_configs()
 
     bm25_ret = BM25Retriever(
         "BM25_enrichi_stage1",
@@ -454,7 +454,7 @@ def build_selected_retrieval_pipeline(
         if dense_retriever is not None
         else build_semantic_retriever(ret_cfg)
     )
-    hybrid_ret = _make_hybrid_semantic(
+    hybrid_ret = make_hybrid_semantic(
         "Hybride (BM25 + Embeddings)",
         enriched_cfg=enriched_cfg,
         k1=sel_cfg.bm25_k1,
@@ -498,7 +498,7 @@ def build_reference_retrievers(
     """Construit les 4 moteurs de comparaison pour l'évaluation finale sur test.json."""
     sel_cfg = config or SelectedRetrievalConfig()
     ret_cfg = retrieval_config or RetrievalExperimentConfig()
-    raw_cfg, enriched_cfg, _ = _build_rep_configs()
+    raw_cfg, enriched_cfg, _ = build_rep_configs()
     dense_ret = shared_dense if shared_dense is not None else build_semantic_retriever(ret_cfg)
 
     return [
@@ -531,7 +531,7 @@ def build_reference_retrievers(
         ),
         (
             "Reglage OOF : Hybride (BM25 0.1 + E5-large)",
-            _make_hybrid_semantic(
+            make_hybrid_semantic(
                 "Reglage OOF : Hybride (BM25 0.1 + E5-large)",
                 enriched_cfg=enriched_cfg,
                 k1=sel_cfg.bm25_k1,

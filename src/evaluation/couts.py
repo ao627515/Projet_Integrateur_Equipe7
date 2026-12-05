@@ -1,6 +1,6 @@
-"""Mesure du coût de la chaîne retenue (tâche A4 du J6), sur validation uniquement.
+"""Mesure des coûts d'inférence, mémoire et latence de la chaîne retenue sur validation.
 
-Ce module répond à la question « le gain vaut-il son coût ? » en mesurant :
+Ce module évalue la faisabilité opérationnelle en mesurant :
 - la taille des modèles sur disque ;
 - la mémoire vive utilisée ;
 - la latence (moyenne, médiane, P95, part au-delà de 10 s) ;
@@ -27,11 +27,13 @@ from pathlib import Path
 
 import numpy as np
 
-# Prix publics de l'API Anthropic, en dollars par million de jetons (prompts < 100 000 jetons).
+from src.common.constants import DEFAULT_LATENCY_ALERT_MS
+
+# Tarifs publics Anthropic en dollars par million de jetons (prompts < 100 000 jetons).
 PRIX_HAIKU_ENTREE_PAR_MILLION: float = 0.10
 PRIX_HAIKU_SORTIE_PAR_MILLION: float = 0.50
 
-SEUIL_LATENCE_MS: float = 10_000.0
+SEUIL_LATENCE_MS: float = DEFAULT_LATENCY_ALERT_MS
 
 # Licences relevées sur les fiches Hugging Face et PyPI (vérifiées le 03/12/2026).
 LICENCES: list[dict[str, str]] = [
@@ -68,11 +70,6 @@ LICENCES: list[dict[str, str]] = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# 1. Taille sur disque et mémoire vive
-# ---------------------------------------------------------------------------
-
-
 def taille_dossier_mo(dossier: Path) -> float:
     """Additionne la taille de tous les fichiers d'un dossier, en mégaoctets."""
     dossier = Path(dossier)
@@ -102,11 +99,6 @@ def memoire_processus_mo() -> dict[str, float]:
     }
 
 
-# ---------------------------------------------------------------------------
-# 2. Latence
-# ---------------------------------------------------------------------------
-
-
 def resumer_latences(latences_ms: list[float], seuil_ms: float = SEUIL_LATENCE_MS) -> dict[str, float]:
     """Calcule la moyenne, la médiane, le P95 et la part des réponses au-delà du seuil."""
     if len(latences_ms) == 0:
@@ -126,11 +118,6 @@ def resumer_latences(latences_ms: list[float], seuil_ms: float = SEUIL_LATENCE_M
         "max_s": round(float(np.max(valeurs)) / 1000, 2),
         "part_au_dela_seuil_pct": round(100 * nb_lentes / len(latences_ms), 1),
     }
-
-
-# ---------------------------------------------------------------------------
-# 3. Coût de l'API
-# ---------------------------------------------------------------------------
 
 
 def cout_appel(
@@ -217,11 +204,6 @@ def lire_latences_llm_jsonl(chemin: Path) -> dict[str, float]:
                 part_llm = 0.0
             latences[resultat["question_id"]] = part_llm
     return latences
-
-
-# ---------------------------------------------------------------------------
-# 4. Mesure complète sur validation (lancée à la main sur le PC)
-# ---------------------------------------------------------------------------
 
 
 def decrire_materiel() -> dict[str, object]:

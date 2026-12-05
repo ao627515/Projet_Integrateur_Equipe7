@@ -36,7 +36,7 @@ class TuningSpec:
     candidates: tuple[tuple[str, Callable[[], BaseRetriever]], ...]
 
 
-def _build_rep_configs() -> tuple[RepresentationConfig, RepresentationConfig, RepresentationConfig]:
+def build_rep_configs() -> tuple[RepresentationConfig, RepresentationConfig, RepresentationConfig]:
     """Construit les trois profils de représentation lexicale partagés."""
     raw_cfg = RepresentationConfig(
         include_metadata=False,
@@ -105,7 +105,7 @@ def _make_hybrid_char(
     )
 
 
-def _make_hybrid_semantic(
+def make_hybrid_semantic(
     name: str,
     enriched_cfg: RepresentationConfig,
     k1: float,
@@ -382,10 +382,16 @@ def build_default_tuning_specs(
     return specs
 
 
+_build_rep_configs = build_rep_configs
+_make_hybrid_semantic = make_hybrid_semantic
+
+
 __all__ = [
     "ExperimentSpec",
     "TuningSpec",
     "build_default_experiments",
     "build_default_tuning_specs",
+    "build_rep_configs",
     "build_semantic_retriever",
+    "make_hybrid_semantic",
 ]

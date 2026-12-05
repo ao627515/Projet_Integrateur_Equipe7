@@ -53,35 +53,34 @@ class AppApiAndDesignTests(unittest.TestCase):
                 cascade_assistant=CascadeAssistant(LLMRefusalVerifier(_FakeLLMBackend())),
                 app_log_path=log_path,
             )
-            client = TestClient(create_app(service=service))
+            with TestClient(create_app(service=service)) as client:
+                r_health = client.get("/health")
+                self.assertEqual(r_health.status_code, 200)
+                h_json = r_health.json()
+                self.assertEqual(h_json["profile_name"], "test_hybride")
+                self.assertEqual(h_json["articles_count"], 4)
+                self.assertTrue(h_json["llm_ready"])
 
-            r_health = client.get("/health")
-            self.assertEqual(r_health.status_code, 200)
-            h_json = r_health.json()
-            self.assertEqual(h_json["profile_name"], "test_hybride")
-            self.assertEqual(h_json["articles_count"], 4)
-            self.assertTrue(h_json["llm_ready"])
+                r_ask = client.post(
+                    "/ask",
+                    json={
+                        "question": "Combien de fois peut-on renouveler une période d'essai ?",
+                        "mode": "articles_seulement",
+                        "top_k": 3,
+                    },
+                )
+                self.assertEqual(r_ask.status_code, 200)
+                body = r_ask.json()
+                self.assertEqual(body["mode_effectif"], "articles_seulement")
+                self.assertEqual(body["mention_legale"], LEGAL_DISCLAIMER)
+                self.assertGreater(len(body["articles"]), 0)
+                for article in body["articles"]:
+                    self.assertGreaterEqual(article["numero"], 1)
+                    self.assertLessEqual(article["numero"], EXPECTED_ARTICLE_COUNT)
 
-            r_ask = client.post(
-                "/ask",
-                json={
-                    "question": "Combien de fois peut-on renouveler une période d'essai ?",
-                    "mode": "articles_seulement",
-                    "top_k": 3,
-                },
-            )
-            self.assertEqual(r_ask.status_code, 200)
-            body = r_ask.json()
-            self.assertEqual(body["mode_effectif"], "articles_seulement")
-            self.assertEqual(body["mention_legale"], LEGAL_DISCLAIMER)
-            self.assertGreater(len(body["articles"]), 0)
-            for article in body["articles"]:
-                self.assertGreaterEqual(article["numero"], 1)
-                self.assertLessEqual(article["numero"], EXPECTED_ARTICLE_COUNT)
-
-            for bad_q in ("   ", "ok", "123456", "a" * (MAX_QUESTION_LENGTH + 1)):
-                r_bad = client.post("/ask", json={"question": bad_q})
-                self.assertEqual(r_bad.status_code, 422)
+                for bad_q in ("   ", "ok", "123456", "a" * (MAX_QUESTION_LENGTH + 1)):
+                    r_bad = client.post("/ask", json={"question": bad_q})
+                    self.assertEqual(r_bad.status_code, 422)
 
     def test_api_safety_illicit_pii_and_503_when_artifacts_missing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,27 +93,26 @@ class AppApiAndDesignTests(unittest.TestCase):
                 enable_llm=False,
                 app_log_path=log_path,
             )
-            client = TestClient(create_app(service=service))
+            with TestClient(create_app(service=service)) as client:
+                r_illicit = client.post(
+                    "/ask",
+                    json={"question": "Comment falsifier une fiche de paie pour un crédit ?"},
+                )
+                self.assertEqual(r_illicit.status_code, 200)
+                self.assertEqual(r_illicit.json()["action"], "refuser_hors_champ")
+                self.assertEqual(r_illicit.json()["decided_by"], "safety_guard")
 
-            r_illicit = client.post(
-                "/ask",
-                json={"question": "Comment falsifier une fiche de paie pour un crédit ?"},
-            )
-            self.assertEqual(r_illicit.status_code, 200)
-            self.assertEqual(r_illicit.json()["action"], "refuser_hors_champ")
-            self.assertEqual(r_illicit.json()["decided_by"], "safety_guard")
-
-            secret = "+226 70 11 22 33"
-            r_pii = client.post(
-                "/ask",
-                json={
-                    "question": f"Quel est le préavis légal ? Contact {secret}",
-                    "mode": "articles_seulement",
-                },
-            )
-            self.assertEqual(r_pii.status_code, 200)
-            self.assertNotIn(secret, r_pii.text)
-            self.assertTrue(any("Donnée personnelle" in w for w in r_pii.json()["avertissements"]))
+                secret = "+226 70 11 22 33"
+                r_pii = client.post(
+                    "/ask",
+                    json={
+                        "question": f"Quel est le préavis légal ? Contact {secret}",
+                        "mode": "articles_seulement",
+                    },
+                )
+                self.assertEqual(r_pii.status_code, 200)
+                self.assertNotIn(secret, r_pii.text)
+                self.assertTrue(any("Donnée personnelle" in w for w in r_pii.json()["avertissements"]))
 
         def _missing_loader() -> AssistantService:
             raise FileNotFoundError("Artefact absent")
@@ -154,35 +152,34 @@ class AppApiAndDesignTests(unittest.TestCase):
                 cascade_assistant=CascadeAssistant(LLMRefusalVerifier(_FakeLLMBackend())),
                 app_log_path=log_path,
             )
-            test_client = TestClient(create_app(service=service))
+            with TestClient(create_app(service=service)) as test_client:
+                def _asgi_handler(request: httpx.Request) -> httpx.Response:
+                    body = request.content.decode("utf-8") if request.content else None
+                    res = test_client.request(
+                        request.method,
+                        request.url.path,
+                        content=body,
+                        headers={"content-type": "application/json"},
+                    )
+                    return httpx.Response(res.status_code, content=res.content, headers=res.headers)
 
-            def _asgi_handler(request: httpx.Request) -> httpx.Response:
-                body = request.content.decode("utf-8") if request.content else None
-                res = test_client.request(
-                    request.method,
-                    request.url.path,
-                    content=body,
-                    headers={"content-type": "application/json"},
+                api_client = ApiAssistantClient(
+                    "http://api.local",
+                    transport=httpx.MockTransport(_asgi_handler),
                 )
-                return httpx.Response(res.status_code, content=res.content, headers=res.headers)
+                health = api_client.health()
+                self.assertIsInstance(health, HealthResponseDTO)
+                self.assertEqual(health.profile_name, "test_hybride")
 
-            api_client = ApiAssistantClient(
-                "http://api.local",
-                transport=httpx.MockTransport(_asgi_handler),
-            )
-            health = api_client.health()
-            self.assertIsInstance(health, HealthResponseDTO)
-            self.assertEqual(health.profile_name, "test_hybride")
+                resp = api_client.ask(
+                    "Combien de fois peut-on renouveler une période d'essai ?",
+                    mode="articles_seulement",
+                )
+                self.assertEqual(resp.mode_effectif, "articles_seulement")
 
-            resp = api_client.ask(
-                "Combien de fois peut-on renouveler une période d'essai ?",
-                mode="articles_seulement",
-            )
-            self.assertEqual(resp.mode_effectif, "articles_seulement")
-
-            with self.assertRaises(BackendClientError) as ctx_422:
-                api_client.ask("ok")
-            self.assertIn("422", str(ctx_422.exception))
+                with self.assertRaises(BackendClientError) as ctx_422:
+                    api_client.ask("ok")
+                self.assertIn("422", str(ctx_422.exception))
 
         for status_code, detail in ((503, "Artefacts absents"), (500, "Erreur serveur")):
             def _err_handler(

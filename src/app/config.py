@@ -19,7 +19,7 @@ from src.common.constants import (
 from src.common.paths import DEFAULT_PROTOTYPE_CONFIG_PATH, EMBEDDING_CACHE_DIR
 from src.retrieval.base import BaseRetriever
 from src.retrieval.bm25 import BM25Retriever
-from src.retrieval.catalog import _build_rep_configs
+from src.retrieval.catalog import build_rep_configs
 from src.retrieval.hybrid import HybridRetriever
 from src.retrieval.reranker import RerankRetriever
 from src.retrieval.semantic import SemanticRetriever
@@ -222,7 +222,7 @@ def build_retriever_from_profile(
     cache_dir: Path = EMBEDDING_CACHE_DIR,
 ) -> RetrieverBundle:
     """Fabrique le bundle de moteurs à partir d'un profil sans logique figée."""
-    _, enriched_cfg, _ = _build_rep_configs()
+    _, enriched_cfg, _ = build_rep_configs()
     bm25_ret = BM25Retriever(
         name="BM25 enrichi",
         rep_config=enriched_cfg,
