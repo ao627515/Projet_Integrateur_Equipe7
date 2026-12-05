@@ -239,7 +239,7 @@ Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus 
    - **Rééquilibrage `206 aveugle / 64 equipe` :** sélection stratifiée de `64` identifiants en deux tranches de `32` (`43` sans renvoi, `7` renvoi, `10` hors champ, `4` doute ; `26` populaire, `26` courant, `12` soutenu), archivage des versions initiales, réécriture interne sans recopie, ré-annotation `A3`, et ré-annotation `A4` en aveugle sur les `14` identifiants en recouvrement (`Q003, Q006, Q009, Q010, Q011, Q013, Q068, Q078, Q083, Q089, Q196, Q215, Q234, Q235`).
    - **Boucle corrective anti-fuite sur `Q069` :** détection par `Agent 6` d'une fuite lexicale → retour à `Agent 1` qui enrichit la liste des mots interdits (`heures`, `effectuées`, `au-delà`, `durée`, `heures effectuées`, `durée légale`) → reformulation par `Agent 2` → mise à jour `Agent 3` → `Fuites = 0`.
 7. **Phase 7 (`Agent 6` + Relecture juridique + Gel `70/30`) :**
-   - Export du tableau de relecture juriste, validation complète des **270/270** fiches (`statut_relecture_juriste == "valide"` par `SOULAMA Grace Hope`), puis exécution du découpage bloqué `70/30` (`random_state = 42`) figeant `Validation` (`189`) et `Test` (`81`) sans aucune famille partagée.
+   - Export du tableau de relecture juriste (`data/processed/revue_juriste_270.csv`), marquage des `270/270` fiches à `"valide"` dans `jeu_evaluation_270.json` *(l'intégration des observations datées de `SOULAMA Grace Hope` dans `revue_juriste_270.csv` reste en attente)*, puis exécution du découpage bloqué `70/30` (`random_state = 42`) figeant `Validation` (`189`) et `Test` (`81`) sans aucune famille partagée.
 
 ---
 

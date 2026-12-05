@@ -32,5 +32,5 @@
 ## 3. Actions restantes avant mise en production (`v1.0`)
 
 1. Finaliser les preuves de relecture juriste (`data/processed/revue_juriste_270.csv`, colonne `avis_juriste` sur l'audit fidélité) et publier les métriques de double annotation des `81` fiches.
-2. Ouvrir puis clôturer la collecte de vraies questions d'usagers (`docs/collecte_questions_reelles_J7.md`), réaliser l'essai utilisateurs (`≥ 10` testeurs) et comparer notre chaîne à `BM25 enrichi` sur ces vraies questions.
+2. Ouvrir puis clôturer la collecte de vraies questions d'usagers (`docs/collecte_questions_usagers.md`), réaliser l'essai utilisateurs (`≥ 10` testeurs) et comparer notre chaîne à `BM25 enrichi` sur ces vraies questions.
 3. Valider l'installation sur une machine tierce, enregistrer une vidéo de démonstration (`≤ 2 min`) et poser le tag `v1.0`.

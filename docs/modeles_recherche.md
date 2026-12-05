@@ -1,5 +1,7 @@
 # Modèles de recherche documentaire : fonctionnement, justification et résultats
 
+> **Note de synchronisation (état actuel du prototype) :** ce document conserve les mesures de la phase initiale de modélisation sur `validation.json` (avant le recalibrage Stage 1). Dans le prototype actif (`config/prototype_config.json` et `models/fiche_modele.json`), la référence lexicale officielle est **`BM25 enrichi`**, et `Stage1RefusalFilter` a été recalibré à `alpha = 0,04` (`tau_doute = 0,779`, `tau_refus = 0,800`, ramenant les faux refus hors-pli de `6,4 %` à **`1,4 %`** pour `31,4 %` de rejet hors champ). Voir `reports/conclusion_j6.md` et `models/fiche_modele.json`.
+
 **Corpus évalué :** *Loi n° 013-2026/ALP du 6 mai 2026 portant Code du travail au Burkina Faso* (441 articles, promulguée par décret n° 2026-0613/PF du 25 mai 2026, publiée au Journal Officiel Spécial N°23 du 29 mai 2026).  
 **Périmètre des mesures :** jeu `data/processed/validation.json` (189 questions : 140 `dans_le_champ` dont 105 `aveugle` et 35 `equipe`, 35 `hors_champ`, 14 `doute`), en validation croisée `StratifiedGroupKFold` (`k=5`, `random_state=42`). Le jeu `data/processed/test.json` (81 questions) reste strictement verrouillé.
 
@@ -126,7 +128,7 @@ Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par ra
 | `Modele 6c : multilingual-e5-large` | `63,8 % (± 5,9)` | `60,9 % (± 6,3)` | `48,6 %` | `31,4 %` | `5,7 %` |
 | `Modele 7 : Hyb. RRF (50/50)` | `54,2 % (± 7,7)` | `51,5 % (± 7,5)` | `37,6 %` | `31,4 %` | `5,7 %` |
 | **`Reglage OOF : Hyb. (BM25 0,1 + E5)`** | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** | **`51,0 %`** | `31,4 %` | `5,7 %` |
-| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `37,1 %` | `7,1 %` |
+| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `37,1 %` | `7,1 %` *(C)* / `6,4 %` *(D)* |
 
 ---
 

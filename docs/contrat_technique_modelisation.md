@@ -17,7 +17,7 @@ L'assistant porte sur la *loi n° 013-2026/ALP du 6 mai 2026 portant Code du tra
 - **Articles :** `load_articles_dto(DEFAULT_CORPUS_PATH)` renvoie des objets `ArticleDTO` (`numero`, `titre`, `chapitre`, `section`, `texte`, `source_pdf`, `pages_pdf`).
 - **Questions :** `load_validation_questions_dto(DEFAULT_VALIDATION_PATH)` renvoie des objets `ValidationQuestionDTO` qui conservent les noms exacts du fichier JSON : `id`, `question`, `article_principal`, `articles_complementaires`, `statut_champ`, `strate`, `origine`, `famille_id`.
 - Ces deux fonctions sont définies dans `src/retrieval/schemas.py` et contrôlent automatiquement les types et valeurs à la lecture avec `Pydantic` (bibliothèque de validation stricte des données).
-- **Effectifs de `validation.json` :** 140 questions `dans_le_champ` (105 `aveugle`, formulées sans consulter la loi, et 35 `equipe`, rédigées en interne avec contrôle anti-fuite), 35 questions `hors_champ` et 14 questions `doute`.
+- **Effectifs de `validation.json` :** 140 questions `dans_le_champ` (105 `aveugle` et 35 `equipe`), 35 questions `hors_champ` et 14 questions `doute` (toutes réétiquetées `generee_ia_relue` dans `data/processed/origine_questions.csv`).
 
 ## 3. Interface des moteurs de recherche
 
@@ -41,7 +41,7 @@ systeme.score_all(question)                 # renvoie les scores de tous les art
 | `src/retrieval/journal.py` | Écriture atomique du journal des expériences |
 | `src/generation/schemas.py`, `config.py` | DTO Pydantic immuables (`LLMConfigDTO`, `GenerationRequestDTO`, `LLMCompletionDTO`, `GroundedVerificationDTO`, `CascadeDecisionDTO`) et chargement `.env` multi-clés / multi-modèles (`load_llm_config`) |
 | `src/generation/base.py`, `litellm_backend.py` | Contrat abstrait `LLMBackend(Protocol)` et client `LiteLLMBackend` avec stratégies `single`, `fallback` et `round_robin` |
-| `src/generation/prompts.py`, `verifier.py`, `cascade.py`, `audit.py` | Prompt système versionné (`SYSTEM_PROMPT_VERSION`), vérificateur contextuel avec contrôle strict des citations (`LLMRefusalVerifier`), cascade 2 étages avec mode dégradé (`CascadeAssistant`) et journalisation JSONL (`JsonlLLMAuditLogger` dans `reports/llm_audit.jsonl`) |
+| `src/generation/prompts.py`, `safety.py`, `verifier.py`, `cascade.py`, `audit.py` | Prompt système versionné (`SYSTEM_PROMPT_VERSION`), garde-fou anti-demandes illicites et masquage des données personnelles (`safety.py`), vérificateur contextuel avec contrôle strict des citations (`LLMRefusalVerifier`), cascade 2 étages avec mode dégradé (`CascadeAssistant`) et journalisation JSONL (`JsonlLLMAuditLogger` dans `reports/llm_audit.jsonl`) |
 
 ## 4. Évaluation et validation croisée
 

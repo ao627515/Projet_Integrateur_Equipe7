@@ -1,5 +1,7 @@
 # Guide d'utilisation et d'extension LLM (`src/generation/`)
 
+> **Note de synchronisation (état actuel du prototype) :** la section historique des prompts ci-dessous s'arrête à la version `1.1`. Le prototype actif utilise désormais la version **`1.2`** définie dans `src/generation/prompts.py`, qui ajoute la règle 5 contre les demandes illicites ou frauduleuses, complétée par le module de sécurité amont `src/generation/safety.py` (validation des entrées, blocage des demandes illicites et masquage des données personnelles avant envoi LLM) et testée dans `tests/test_generation.py` et `tests/test_safety.py`.
+
 Ce guide explique comment configurer les modèles de langage (LLM), basculer entre un ou plusieurs fournisseurs depuis `.env`, et ajouter ou retirer un fournisseur sans modifier le code applicatif.
 
 ---

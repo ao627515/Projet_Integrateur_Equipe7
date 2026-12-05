@@ -17,9 +17,11 @@
     "embedding_model": "intfloat/multilingual-e5-large",
     "licence": "MIT",
     "taille_go": 3.34,
+    "taille_embedding_go": 2.24,
     "dimension": 1024,
     "reranker_model": "jinaai/jina-reranker-v2-base-multilingual",
     "reranker_licence": "CC-BY-NC-4.0",
+    "taille_reranker_go": 1.1,
     "usage_note": "Usage non commercial uniquement"
   },
   "versions": {

@@ -1,6 +1,6 @@
 # Origine et traçabilité du jeu de 270 questions d'évaluation
 
-**Références :** `docs/conception_jeu_evaluation.md`, `docs/reconstitution_generation_questions.md`, `docs/collecte_questions_reelles_J7.md`.  
+**Références :** `docs/conception_jeu_evaluation.md`, `docs/reconstitution_generation_questions.md`, `docs/collecte_questions_usagers.md`.  
 **Responsable :** TAPSOBA Faridatou (relecture par COMPAORE Alexis).  
 **Fichier de réétiquetage associé :** `data/processed/origine_questions.csv` (fichier séparé qui préserve les empreintes SHA-256 gelées de `data/processed/validation.json` et `data/processed/test.json`).
 
@@ -15,17 +15,17 @@
 | **Statut champ (`statut_champ`)** | `dans_le_champ` : **200**, `hors_champ` : **50**, `doute` : **20** |
 | **Strates (`strate`)** | `dans_le_champ__sans_renvoi` : **170**, `hors_champ` : **50**, `dans_le_champ__renvoi` : **30**, `doute` : **20** |
 | **Registres (`registre`)** | `populaire` : **122**, `courant` : **94**, `soutenu` : **54** |
-| **Validation juridique** | **270 / 270** (`100 %` validées par `SOULAMA Grace Hope`, `data/processed/revue_juriste_270.csv`) |
+| **Validation juridique** | **270 / 270** marquées `valide` dans `jeu_evaluation_270.json` *(intégration des observations datées en attente dans `data/processed/revue_juriste_270.csv`, actuellement à `a_valider`)* |
 
 ---
 
 ## 2. Mode de production constaté (audit du 04/12/2026)
 
-Le formulaire anonyme mis en ligne initialement n'a fourni aucune question exploitable. Les `270` questions du jeu d'évaluation ont toutes été produites par génération synthétique avec **Google Gemini**, selon une chaîne en étapes séparées décrite dans `docs/conception_jeu_evaluation.md` et `docs/reconstitution_generation_questions.md`. Pour compléter ce jeu synthétique par des formulations d'usagers réels, nous menons une collecte terrain séparée selon le protocole de `docs/collecte_questions_reelles_J7.md`.
+Le formulaire anonyme mis en ligne initialement n'a fourni aucune question exploitable. Les `270` questions du jeu d'évaluation ont toutes été produites par génération synthétique avec **Google Gemini**, selon une chaîne en étapes séparées décrite dans `docs/conception_jeu_evaluation.md` et `docs/reconstitution_generation_questions.md`. Pour compléter ce jeu synthétique par des formulations d'usagers réels, nous menons une collecte terrain séparée selon le protocole de `docs/collecte_questions_usagers.md`.
 
 - **Origine des 206 questions initialement étiquetées `aveugle` et des 64 `equipe` :** génération synthétique en étapes distinctes (extraction de fiches de faits sans vocabulaire juridique, rédaction hors accès au Code du travail, contrôle de naturel, annotation et double annotation, contrôles automatiques anti-fuite lexicale).
-- **Relecture humaine :** nous avons relu l'ensemble des `270` questions et soumis les `270` fiches à la validation juridique de `SOULAMA Grace Hope`.
-- **Traces brutes :** les échanges bruts de génération n'ont pas été archivés (`trace_brute_ref = non_archivee` dans `data/processed/origine_questions.csv`). Pour la collecte terrain ultérieure (`docs/collecte_questions_reelles_J7.md`), l'export brut anonymisé est conservé hors Git avec son empreinte SHA-256 consignée.
+- **Relecture humaine :** nous avons relu l'ensemble des `270` questions et soumis les `270` fiches à `SOULAMA Grace Hope` (l'intégration des commentaires datés dans `data/processed/revue_juriste_270.csv` reste à finaliser).
+- **Traces brutes :** les échanges bruts de génération n'ont pas été archivés (`trace_brute_ref = non_archivee` dans `data/processed/origine_questions.csv`). Pour la collecte terrain ultérieure (`docs/collecte_questions_usagers.md`), l'export brut anonymisé est conservé hors Git avec son empreinte SHA-256 consignée.
 
 ---
 
@@ -33,7 +33,7 @@ Le formulaire anonyme mis en ligne initialement n'a fourni aucune question explo
 
 Les `270` questions (`206` initialement étiquetées `aveugle` et `64` étiquetées `equipe`) proviennent d'une génération synthétique via Google Gemini, suivie d'une relecture humaine et d'une validation juridique.
 
-- **Impact méthodologique assumé :** une question générée de manière synthétique ne doit pas être présentée comme une question d'utilisateur réel recueillie sur le terrain. La colonne `origine_reetiquetee` de `data/processed/origine_questions.csv` (`270/270` à `generee_ia_relue`) rétablit cette distinction sans modifier les découpages gelés (`validation.json` et `test.json`). Un lot indépendant de vraies questions d'utilisateurs externes est collecté séparément (`docs/collecte_questions_reelles_J7.md`).
+- **Impact méthodologique assumé :** une question générée de manière synthétique ne doit pas être présentée comme une question d'utilisateur réel recueillie sur le terrain. La colonne `origine_reetiquetee` de `data/processed/origine_questions.csv` (`270/270` à `generee_ia_relue`) rétablit cette distinction sans modifier les découpages gelés (`validation.json` et `test.json`). Un lot indépendant de vraies questions d'utilisateurs externes est collecté séparément (`docs/collecte_questions_usagers.md`).
 
 ---
 

@@ -49,7 +49,7 @@ LICENCES: list[dict[str, str]] = [
     },
     {
         "composant": "BM25 enrichi (code du dépôt)",
-        "licence": "code de l'équipe",
+        "licence": "interne (dépôt)",
         "usage_commercial": "oui",
         "execution": "locale",
     },
@@ -329,12 +329,12 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
 
 def main() -> None:
     """Point d'entrée en ligne de commande."""
-    from src.common.paths import PROJECT_ROOT, REPORTS_DIR
+    from src.common.paths import REPORTS_DIR
 
     parseur = argparse.ArgumentParser(description="Mesure des coûts de la chaîne retenue (validation).")
     parseur.add_argument("--nb-questions", type=int, default=189)
     parseur.add_argument("--hors-ligne", action="store_true")
-    parseur.add_argument("--cache-llm", type=Path, default=PROJECT_ROOT / "stage2_validation_cache.jsonl")
+    parseur.add_argument("--cache-llm", type=Path, default=REPORTS_DIR / "stage2_validation_cache.jsonl")
     parseur.add_argument("--sortie", type=Path, default=None)
     arguments = parseur.parse_args()
 

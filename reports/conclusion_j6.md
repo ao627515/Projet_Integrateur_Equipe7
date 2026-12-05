@@ -24,7 +24,7 @@ Ce document consolide les résultats figés sur le jeu de test (`commit 89e1294`
 | Latence recherche, GPU | `2,1 s` en moyenne sur le test ; P95 `0,26 s` en mesure isolée | P95 `0,02 s` |
 | Chargement et indexation au démarrage (CPU) | `11` à `13 min` | identique (seul `E5` indexe les articles) |
 | Licence | `CC-BY-NC-4.0` (reranker, non commercial) | `MIT` |
-| Coût API (2e filtre Haiku) | environ `0,077 $` / 100 questions (test) ; `0,028 $` (validation) | idem |
+| Coût API (2e filtre Haiku) | environ `0,077 $` / 100 questions (test) ; `0,074 $` (validation, `158` appels) | idem |
 | Fonctionne hors ligne | Oui, sans le LLM (vérifié) | Oui, sans le LLM |
 
 *Mesures de coûts hors ligne (`reports/couts_mesures_hors_ligne.json`) : PC Intel 4 cœurs, 21 Go de RAM, sans GPU, `60` questions de validation, deux passages. La fourchette de la chaîne complète vient de ces deux passages ; le second, plus lent, a probablement été ralenti par d'autres programmes ouverts. La latence hybride vient du second passage, mesurée sur les mêmes questions et au même moment que la chaîne complète. La latence avec LLM additionne la recherche mesurée et la durée des appels LLM enregistrée en validation : c'est une estimation.*
@@ -62,7 +62,7 @@ Ce mode s'active quand l'API LLM est indisponible (pas de réseau, quota dépass
 
 ## 5. Les réponses sont-elles fidèles au Code ? (audit manuel)
 
-Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de test selon la grille du protocole d'évaluation. L'accord sur tous les verdicts atteint un kappa de `1,0` sur les 10 fiches doubles. Le kappa sur le respect des renvois était de `0,81` avant arbitrage de trois fiches (`Q054`, `Q097`, `Q107`).
+Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de test selon la grille du protocole d'évaluation. L'accord sur tous les verdicts atteint un kappa de `1,0` sur les 10 fiches doubles (validation et test). Sur la validation, le kappa sur le respect des renvois était de `0,81` avant arbitrage de trois fiches (`Q054`, `Q097`, `Q107`). Sur le test, les nombres exacts obtiennent `90,0 %` (`kappa = 0,80`) et le respect des renvois `70,0 %` (`kappa = 0,444`, accord modéré).
 
 | Indicateur | Cible | Validation | Test |
 | :--- | :---: | :---: | :---: |
@@ -79,4 +79,4 @@ Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de 
 
 **Conséquence pour le prototype :** améliorer d'abord le rappel des articles complémentaires (fournir plus de 5 articles au LLM, ou ajouter les articles cités en renvoi), avant de toucher au prompt.
 
-*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json` et `reports/audit_fidelite_test_30_bilan.json`. Une relecture complémentaire par un juriste sur un échantillon de 10 fiches reste prévue.*
+*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json` et `reports/audit_fidelite_test_30_bilan.json`. La relecture partielle par la juriste (`10` fiches ciblées par jeu, colonne `avis_juriste`) reste en cours d'intégration.*

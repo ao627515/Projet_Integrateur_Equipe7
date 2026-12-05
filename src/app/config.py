@@ -67,7 +67,7 @@ class ProfileConfig(BaseModel):
     use_reranker: bool = False
     reranker_model: str | None = None
     reranker_candidates: int = Field(default=DEFAULT_RERANKER_CANDIDATES, ge=1, le=50)
-    stage1_max_false_refusal_rate: float = Field(default=0.05, gt=0.0, le=0.5)
+    stage1_max_false_refusal_rate: float = Field(default=0.04, gt=0.0, le=0.5)
     stage1_c_reg: float = Field(default=0.1, gt=0.0, le=100.0)
 
     @model_validator(mode="after")
@@ -203,9 +203,11 @@ def resolve_model_metadata(profile: ProfileConfig) -> dict[str, Any]:
         "embedding_model": emb_id,
         "licence": emb_info.get("licence", "Non spécifiée"),
         "taille_go": round(emb_size + rerank_size, 2) if (emb_size or rerank_size) else None,
+        "taille_embedding_go": round(emb_size, 2) if emb_size else None,
         "dimension": emb_info.get("dimension"),
         "reranker_model": profile.reranker_model if profile.use_reranker else None,
         "reranker_licence": rerank_info.get("licence") if profile.use_reranker else None,
+        "taille_reranker_go": round(rerank_size, 2) if (profile.use_reranker and rerank_size) else None,
         "usage_note": rerank_info.get("usage_note") or emb_info.get("usage_note", ""),
     }
 

@@ -19,7 +19,7 @@ Toute référence juridique, numéro d'article, nombre (délai, durée, âge, se
 - **Publication :** Journal Officiel Spécial N°23 du **29 mai 2026**.
 
 **Contrainte technique sur le traitement des PDF volumineux :**
-L'envoi direct de ces PDF scannés volumineux à une API multimodale provoque un échec de lecture (`HTTP 400`). Toute lecture passe donc par une **extraction locale en Python** (`pymupdf`/`fitz`, `pypdf`, `pdfplumber`, OCR local) vers `scratch/`, et tout contrôle visuel porte uniquement sur des **images de pages isolées ou petits lots (1 à 3 pages max en PNG/JPEG compressé)** générés localement.
+L'envoi direct de ces PDF scannés volumineux à une API multimodale provoque un échec de lecture (`HTTP 400`). Toute lecture passe donc par une **extraction locale en Python** (`pymupdf` et `RapidOCR` via `src/ingestion/`) vers `scratch/`, et tout contrôle visuel porte uniquement sur des **images de pages isolées ou petits lots (1 à 3 pages max en PNG/JPEG compressé)** générés localement.
 
 ### 1.2 Document méthodologique associé
 Pour les métriques finales de recherche et de génération, nous renvoyons à `protocole_evaluation.md`. Ce protocole définit deux métriques de recherche multi-articles (`Succès@5` pour la présence de l'article principal dans le top-5 et `Rappel@5` pour la part moyenne des articles pertinents retrouvés dans le top-5), une matrice à 6 cas (`0,40 / 0,80`), un découpage `70/30` (`random_state = 42`), l'évaluation du refus (Partie 2), la fidélité des réponses (Partie 3) et l'essai utilisateurs (Partie 4).
@@ -213,7 +213,7 @@ Ce format à 26 champs est directement compatible avec les scripts de calcul dé
 ```
 
 **Valeurs autorisées des champs clés :**
-- `origine` : `"aveugle"` (`206` q., soit `76,3 %`, formulées sans accès au Code) ou `"equipe"` (`64` q., soit `23,7 %`, rédigées en interne par nos trois contributeurs : un data analyst et deux développeurs comptant 2 à 3 ans maximum d'expérience en entreprise), conformément au protocole.
+- `origine` : `"aveugle"` (`206` q., soit `76,3 %`) ou `"equipe"` (`64` q., soit `23,7 %`). *(Mise à jour du 04/12/2026 : le formulaire anonyme initial n'ayant fourni aucune question exploitable, les 270 questions ont été produites par génération synthétique avec Google Gemini et relues humainement ; `data/processed/origine_questions.csv` les réétiquette `generee_ia_relue` sans modifier les découpages gelés.)*
 - `statut_champ` : `"dans_le_champ"` | `"hors_champ"` | `"doute"`.
 - `renvoi_externe` : `"oui"` | `"non"` (si `dans_le_champ`) ; `"na"` (si `hors_champ` ou `doute`).
 - `registre` : `"populaire"` | `"courant"` | `"soutenu"`.
@@ -248,7 +248,7 @@ Ce format à 26 champs est directement compatible avec les scripts de calcul dé
 - Partie 3 : fidélité sur ≥ 30 réponses `Test` (≥ 85 % `Fidèle`, 0 % d'erreur numérique visé, 0 % de citation inventée).
 
 ### 5.2 Répartition par strate et par origine (`aveugle` ≥ 75 % / `equipe` ≤ 25 %)
-Pour respecter notre cible d'au moins **75 % de questions `aveugle`** tout en conservant une part interne représentative sans recopie, **206 questions (76,3 %)** ont `origine = "aveugle"` et **64 questions (23,7 %)** ont `origine = "equipe"` (rédigées par nos trois contributeurs : un data analyst et deux développeurs comptant 2 à 3 ans maximum d'expérience en entreprise, sans aucune reprise de l'ancienne liste interne et soumises aux mêmes contrôles anti-fuite lexicale). Le cœur évalué en Partie 1 (`200 dans_le_champ` : `150 aveugle + 50 equipe`, soit `140 Validation / 60 Test`) et en Partie 2 hors champ (`50 hors_champ` : `40 aveugle + 10 equipe`, soit `35 Validation / 15 Test`) est complété par **20 questions `doute`** (`16 aveugle + 4 equipe`, soit `14 Validation / 6 Test`).
+La répartition cible prévoit **206 questions (76,3 %)** en `origine = "aveugle"` et **64 questions (23,7 %)** en `origine = "equipe"` (toutes finalement générées par Google Gemini puis relues humainement, voir `docs/origine_questions_evaluation.md`). Le cœur évalué en Partie 1 (`200 dans_le_champ` : `150 aveugle + 50 equipe`, soit `140 Validation / 60 Test`) et en Partie 2 hors champ (`50 hors_champ` : `40 aveugle + 10 equipe`, soit `35 Validation / 15 Test`) est complété par **20 questions `doute`** (`16 aveugle + 4 equipe`, soit `14 Validation / 6 Test`).
 
 | # | Strate (`strate`) | Total | `aveugle` | `equipe` | `Validation` (70 %) | `Test` (30 %) | Comportement attendu |
 | :-: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -261,7 +261,7 @@ Pour respecter notre cible d'au moins **75 % de questions `aveugle`** tout en co
 
 **Seuil multi-articles :**
 - **Cible :** **40 % des questions `dans_le_champ`**, soit **80 questions sur 200** (`len(articles_complementaires) >= 1`) ;
-- **Plancher bloquant d'acceptation :** **≥ 38 %** (**≥ 76 questions sur 200**), avec proportion équilibrée en `Validation` (≥ 53/140) et `Test` (≥ 23/60).
+- **Plancher bloquant d'acceptation :** **≥ 38 %** (**≥ 76 questions sur 200**), avec proportion cible en `Validation` (≥ 53/140) et `Test` (≥ 23/60). *(Constat après gel groupé par `famille_id` : `49/140 = 35,0 %` en `Validation` et `45/60 = 75,0 %` en `Test`, soit `94/200 = 47,0 %` au total, car toutes les paires de paraphrases ont été affectées à `Test`.)*
 
 ### 5.3 Quotas de couverture par Titre et Chapitre (441 articles)
 La répartition des **200 questions `dans_le_champ`** couvre l'ensemble des **10 Titres** et **27 chapitres ou blocs** de la loi n° 013-2026/ALP :
