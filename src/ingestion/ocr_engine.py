@@ -250,7 +250,7 @@ class RapidOcrExtractor:
             else:
                 self._run_cpu(pdf_path, todo, cache, results, t_start)
         except KeyboardInterrupt:
-            print("\n[INTERRUPT] Arrêt demandé — sauvegarde atomique du cache en cours...", flush=True)
+            print("\n[INTERRUPT] Arrêt demandé : sauvegarde atomique du cache en cours...", flush=True)
             ordered = cache.save_pages(results)
             print(f"[INTERRUPT] {len(ordered)} pages sauvegardées proprement dans {cache_path}", flush=True)
             raise

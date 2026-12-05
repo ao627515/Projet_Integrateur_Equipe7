@@ -17,15 +17,30 @@
     "embedding_model": "intfloat/multilingual-e5-large",
     "licence": "MIT",
     "taille_go": 3.34,
+    "taille_embedding_go": 2.24,
     "dimension": 1024,
     "reranker_model": "jinaai/jina-reranker-v2-base-multilingual",
     "reranker_licence": "CC-BY-NC-4.0",
+    "taille_reranker_go": 1.1,
     "usage_note": "Usage non commercial uniquement"
   },
   "versions": {
     "prompt_version": "1.2",
     "git_commit": "438072f",
-    "built_at_utc": "2026-12-04T13:45:00Z"
+    "built_at_utc": "2026-12-04T13:45:00Z",
+    "python": "3.12.16",
+    "libraries": {
+      "numpy": "2.5.5",
+      "scikit-learn": "1.9.1",
+      "rank-bm25": "0.2.2",
+      "fastembed": "0.9.1",
+      "torch": "2.15.0",
+      "pydantic": "2.14.4",
+      "litellm": "1.111.1",
+      "fastapi": "0.165.1",
+      "uvicorn": "0.55.0",
+      "streamlit": "1.68.0"
+    }
   },
   "data_fingerprints": {
     "corpus_sha256": "d11427030df93d05b04d560358ee963a089de3fad625871258eb25c23465a389",

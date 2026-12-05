@@ -1,4 +1,4 @@
-"""Tests de la fusion et de l'accord des annotations de fidélité (B4), sur données fictives."""
+"""Tests de la fusion et de l'accord des annotations de fidélité, sur données fictives."""
 
 from __future__ import annotations
 

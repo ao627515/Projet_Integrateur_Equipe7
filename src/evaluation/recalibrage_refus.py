@@ -1,26 +1,25 @@
-"""Recalibrage hors-pli optimisé du filtre amont de refus sur les plis du J4 (Jalon J6).
+"""Recalibrage hors-pli du filtre amont de refus sur les plis de validation.
 
-Amélioration motivée par l'analyse des erreurs du J5 : sur ``test.json``, 4 des 8 faux refus
-provenaient du filtre amont (``Stage1RefusalFilter``) alors que le bon article était trouvé
-(rang 1 pour 3 d'entre eux), tandis que les 4 autres provenaient du LLM sur des questions dont
-l'article principal manquait dans le top-15 (0 faux refus LLM lorsque le bon article est fourni).
+Sur le jeu de test initial, 4 des 8 faux refus provenaient du filtre amont
+(``Stage1RefusalFilter``) alors que l'article principal figurait dans le top-5 (rang 1 pour
+3 d'entre eux), tandis que les 4 autres provenaient du LLM sur des questions dont l'article
+principal manquait dans le top-15 (0 faux refus LLM lorsque le bon article est fourni).
 
-Justification de la cible amont à 5 % (vs 10 % pour la cascade complète) :
+Justification du budget amont à 5 % (contre 10 % pour la cascade complète) :
 - Le protocole (``docs/protocole_evaluation.md``) fixe un plafond global de **<= 10 % de faux
   refus pour la cascade complète** (filtre amont + vérificateur LLM).
 - Les faux refus des deux étages s'additionnent : toute question refusée au filtre amont n'est
   jamais transmise au LLM, et le LLM génère une part incompressible d'environ 5 à 7 % de refus
-  sur les questions dont l'article attendu est absent du top-15 (4/60 = 6,7 % au J5).
+  sur les questions dont l'article attendu est absent du top-15 (4/60 = 6,7 % sur le test).
 - Allouer un budget de **<= 5 % de faux refus au filtre amont** réserve donc ~5 points de marge
   au 2e étage LLM pour maintenir la cascade sous le plafond des 10 %, tandis que les quelques
   questions hors champ supplémentaires transférées au LLM sont rattrapées par ce dernier
-  (13/15 = 86,7 % de refus hors champ en cascade au J5).
+  (13/15 = 86,7 % de refus hors champ en cascade).
 
-Conformément au protocole anti-fuite (Séance 7, section 7), tout recalibrage est effectué
-**exclusivement sur ``validation.json``** en utilisant les 5 plis ``StratifiedGroupKFold``
-du J4, avec :
+Tout recalibrage est exécuté **exclusivement sur ``validation.json``** en utilisant les 5 plis
+``StratifiedGroupKFold`` groupés par famille, avec :
 - mise en cache des entraînements par couple ``(C, class_weight)`` sur les 5 plis ;
-- bootstrap apparié 100 % vectorisé par blocs ``famille_id`` (``B = 10 000``) ;
+- bootstrap apparié vectorisé par blocs ``famille_id`` (``B = 10 000``) ;
 - publication des coûts (durée CV, latence par question, nombre de paramètres) et du Brier score ;
 - diagnostic des questions sauvées (faux refus évités) et des ``hors_champ`` transférés au LLM.
 """
@@ -51,6 +50,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from src.common.constants import (
+    DEFAULT_BOOTSTRAP_ITERATIONS,
     DEFAULT_MAX_FALSE_REFUSAL_RATE,
     DEFAULT_N_SPLITS,
     DEFAULT_RANDOM_STATE,
@@ -61,9 +61,9 @@ from src.evaluation.metriques_refus import bootstrap_refus
 from src.retrieval.base import BaseRetriever
 from src.retrieval.evaluation import build_group_ids, get_validation_folds, read_field
 from src.retrieval.refusal_benchmark import (
-    _calibrate_prob_thresholds,
-    _statut_champ,
+    calibrate_prob_thresholds,
     decide_prob_action,
+    extract_statut_champ,
 )
 from src.retrieval.representations import extract_question_text
 from src.retrieval.schemas import load_validation_questions_dto
@@ -71,11 +71,10 @@ from src.retrieval.selected_pipeline import extract_stage1_refusal_features
 
 DEFAULT_ALPHA_GRID: tuple[float, ...] = (0.02, 0.04, 0.05, 0.06, 0.08, 0.10)
 DEFAULT_C_GRID: tuple[float, ...] = (0.1,)
-DEFAULT_BOOTSTRAP_ITERATIONS: int = 10_000
 # Budget de faux refus alloué au filtre amont (5 %) pour conserver ~5 pts de marge
 # pour le 2e étage LLM face au plafond de 10 % fixé par le protocole pour la cascade.
 DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT: float = 5.0
-# Seuil recalibré figé au J6 après lecture des IC 95 % sur validation.json
+# Seuil recalibré figé après lecture des IC 95 % sur validation.json
 # (réduction significative de -5,0 pts, IC [-8,9 ; -1,5], borne haute 3,6 % <= 5,0 %).
 SELECTED_STAGE1_MAX_FALSE_REFUSAL_RATE: float = 0.04
 
@@ -141,7 +140,7 @@ class RecalibrationRow:
 
 @dataclass(frozen=True)
 class RecalibrationReport:
-    """Bilan complet du recalibrage hors-pli sur les plis du J4."""
+    """Bilan complet du recalibrage hors-pli sur les plis de validation."""
 
     n_total: int
     n_splits: int
@@ -164,7 +163,7 @@ def build_default_recalibration_grid(
     c_values: Sequence[float] = DEFAULT_C_GRID,
     class_weights: Sequence[str | None] = ("balanced",),
 ) -> list[RecalibrationCandidate]:
-    """Construit la grille de candidats autour de la référence J5 (alpha=0.10, C=0.1)."""
+    """Construit la grille de candidats autour de la référence initiale (alpha=0.10, C=0.1)."""
     candidates: list[RecalibrationCandidate] = []
     for cw in class_weights:
         cw_tag = "bal" if cw == "balanced" else "none"
@@ -176,7 +175,7 @@ def build_default_recalibration_grid(
                     and cw == "balanced"
                 )
                 base = f"alpha={alpha:.2f}, C={c_val:g}, w={cw_tag}"
-                label = f"Ref J5 ({base})" if is_ref else f"Recalibre ({base})"
+                label = f"Ref ({base})" if is_ref else f"Recalibre ({base})"
                 candidates.append(
                     RecalibrationCandidate(
                         label=label,
@@ -379,7 +378,7 @@ def _apply_threshold_calibration_oof(
         cache.val_indices_by_fold,
         cache.val_probs_by_fold,
     ):
-        tau_doute, tau_refus = _calibrate_prob_thresholds(
+        tau_doute, tau_refus = calibrate_prob_thresholds(
             p_train,
             st_train,
             max_false_refusal_rate,
@@ -408,7 +407,7 @@ def _to_refusal_lines(
     """Convertit les décisions OOF au format attendu par ``src.evaluation.metriques_refus``."""
     lines: list[dict[str, Any]] = []
     for item, action, prob in zip(validation_items, actions, probs):
-        st = _statut_champ(item)
+        st = extract_statut_champ(item)
         lines.append(
             {
                 "id_question": str(read_field(item, "id")),
@@ -433,7 +432,7 @@ def paired_bootstrap_refusal_delta(
     random_state: int = DEFAULT_RANDOM_STATE,
 ) -> dict[str, float | None]:
     """Bootstrap apparié vectorisé par ``famille_id`` des écarts (candidat - référence) en pts."""
-    statuts = [_statut_champ(it) for it in validation_items]
+    statuts = [extract_statut_champ(it) for it in validation_items]
     est_hc = np.array([st == "hors_champ" for st in statuts], dtype=bool)
     est_in = np.array([st == "dans_le_champ" for st in statuts], dtype=bool)
     cand_ref = np.array([a != "repondre" for a in cand_actions], dtype=float)
@@ -555,11 +554,11 @@ def plot_recalibrage_refus(
 
     rows = report.rows
     x = np.arange(len(rows))
-    labels = [r.label.replace("Recalibre ", "").replace("Ref J5 ", "Ref ") for r in rows]
+    labels = [r.label.replace("Recalibre ", "").replace("Ref ", "Ref ") for r in rows]
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.6))
     fig.suptitle(
-        f"Recalibrage hors-pli du filtre amont (plis J4, n={report.n_total}) — IC 95 % bootstrap",
+        f"Recalibrage hors-pli du filtre amont (n={report.n_total}, IC 95 % bootstrap)",
         fontsize=12.5,
         fontweight="bold",
         y=0.98,
@@ -600,7 +599,7 @@ def plot_recalibrage_refus(
     ax1.set_xticklabels(labels, rotation=22, ha="right", fontsize=8.3)
     ax1.set_ylabel("Faux refus OOF (%)")
     ax1.set_ylim(0, max([v + h for v, h in zip(fr_vals, fr_err_hi)] + [report.target_max_faux_refus_pct + 5.0]) * 1.22)
-    ax1.set_title("1. Faux refus dans le champ (vert = retenu, gris = Ref J5)")
+    ax1.set_title("1. Faux refus dans le champ (vert = retenu, gris = Ref)")
     ax1.legend(loc="upper left", fontsize=8.5, frameon=True)
 
     hc_vals = [r.refus_hors_champ_pct for r in rows]
@@ -655,7 +654,7 @@ def run_recalibrage_refus_cv(
     save_figure: bool = True,
     source_path: Path | None = None,
 ) -> RecalibrationReport:
-    """Recalibre le filtre amont en CV (plis J4) avec cache par (C, class_weight) et IC 95 %."""
+    """Recalibre le filtre amont en validation croisée avec cache par (C, class_weight) et IC 95 %."""
     if source_path is not None:
         assert_not_test_dataset(source_path)
     if len(features) != len(validation_items):
@@ -669,10 +668,10 @@ def run_recalibrage_refus_cv(
     if not cands:
         raise ValueError("La liste des candidats ne peut pas être vide.")
 
-    statuts = [_statut_champ(it) for it in validation_items]
+    statuts = [extract_statut_champ(it) for it in validation_items]
     folds = get_validation_folds(validation_items, n_splits=n_splits, random_state=random_state)
 
-    # Optimisation : un seul entraînement CV par couple (c_reg, class_weight)
+    # Un seul entraînement CV par couple (c_reg, class_weight) pour éviter les recalculs redondants
     model_cache: dict[tuple[float, str | None], _FoldModelCache] = {}
     oof_actions_map: dict[str, tuple[str, ...]] = {}
     oof_probs_map: dict[str, tuple[float, ...]] = {}
@@ -700,7 +699,7 @@ def run_recalibrage_refus_cv(
 
     ref_label = reference_label
     if ref_label is None:
-        ref_matches = [c.label for c in cands if c.label.startswith("Ref J5")]
+        ref_matches = [c.label for c in cands if c.label.startswith("Ref (")]
         ref_label = ref_matches[0] if ref_matches else cands[-1].label
     if ref_label not in oof_actions_map:
         raise ValueError(f"reference_label={ref_label!r} introuvable dans les candidats.")
@@ -786,7 +785,7 @@ def run_recalibrage_refus_cv(
     selected_label = _select_best_recalibration(rows, target_max_faux_refus_pct)
     sel_actions = oof_actions_map[selected_label]
 
-    # Diagnostic concret des questions qui changent de décision entre Ref J5 et la config retenue
+    # Diagnostic des questions qui changent de décision entre la référence et la config retenue
     faux_refus_evites: list[str] = []
     faux_refus_ajoutes: list[str] = []
     hc_transferes: list[str] = []
@@ -866,7 +865,7 @@ def run_recalibrage_from_retrievers(
 
 
 def format_recalibration_records(report: RecalibrationReport) -> list[dict[str, Any]]:
-    """Formate le rapport en lignes prêtes pour un DataFrame ou le tableau comparatif J6."""
+    """Formate le rapport en lignes prêtes pour un DataFrame ou le tableau comparatif."""
     records: list[dict[str, Any]] = []
     for r in report.rows:
         records.append(

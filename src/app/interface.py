@@ -51,10 +51,17 @@ def _load_cached_service() -> AssistantService:
 
 def _resolve_backend() -> tuple[ApiAssistantClient | AssistantService, str]:
     """Connecte l'interface à l'API FastAPI si active, sinon au service local."""
+    cached = st.session_state.get("_resolved_backend")
+    if cached is not None:
+        return cached
     api_url = resolve_api_base_url()
-    if api_url:
-        return ApiAssistantClient(api_url), f"API ({api_url})"
-    return _load_cached_service(), "Local embarqué"
+    resolved = (
+        (ApiAssistantClient(api_url), f"API ({api_url})")
+        if api_url
+        else (_load_cached_service(), "Local embarqué")
+    )
+    st.session_state["_resolved_backend"] = resolved
+    return resolved
 
 
 def _set_example_question(text: str) -> None:
@@ -139,8 +146,13 @@ def main() -> None:
 
     try:
         backend, backend_label = _resolve_backend()
-        health = backend.health()
+        health = st.session_state.get("_cached_health")
+        if health is None:
+            health = backend.health()
+            st.session_state["_cached_health"] = health
     except (FileNotFoundError, ValueError, RuntimeError, BackendClientError) as exc:
+        st.session_state.pop("_resolved_backend", None)
+        st.session_state.pop("_cached_health", None)
         st.error(
             f"Impossible de démarrer le service : {exc}\n\n"
             "Vérifiez les artefacts (`python -m src.app.build_index`) ou l'API (`uvicorn src.app.api:app`)."
@@ -156,7 +168,7 @@ def main() -> None:
             st.button(
                 label,
                 key=f"ex_{label}",
-                use_container_width=True,
+                width="stretch",
                 on_click=_set_example_question,
                 args=(sample_q,),
             )
@@ -183,7 +195,7 @@ def main() -> None:
             horizontal=True,
         )
     with ctrl_right:
-        submitted = st.button("Rechercher", type="primary", use_container_width=True)
+        submitted = st.button("Rechercher", type="primary", width="stretch")
 
     mode_value: ServiceMode = mode_labels[selected_label]  # type: ignore[assignment]
 
@@ -205,7 +217,11 @@ def main() -> None:
                         "Réessayez ou basculez vers le mode Hors connexion."
                     )
                 else:
-                    _render_response(response)
+                    st.session_state["last_response"] = response
+
+    last_response: AskResponseDTO | None = st.session_state.get("last_response")
+    if last_response is not None:
+        _render_response(last_response)
     else:
         st.markdown(render_disclaimer_box(LEGAL_DISCLAIMER), unsafe_allow_html=True)
 

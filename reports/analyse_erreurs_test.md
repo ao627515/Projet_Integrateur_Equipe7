@@ -36,7 +36,7 @@ Le **bootstrap** est une méthode statistique de rééchantillonnage avec remise
 | vs **Hybride (`BM25 + E5`)** | `toutes` (`n = 60`) | `+5,0 pts` `[-4,8 ; +14,8]` | `+1,9 pts` `[-8,0 ; +11,6]` | Non significatif à `95 %` |
 | *Hybride (`BM25 + E5`) vs **BM25 brut*** | `aveugle` (`n = 45`) | `+44,4 pts` `[+27,3 ; +62,2]` | `+38,9 pts` `[+25,8 ; +52,6]` | **Solide** |
 
-L'essentiel du gain vient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
+La principale source de gain provient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
 
 *Figure associée : `reports/figures/fig_bootstrap_gains_test.png`.*
 
@@ -99,7 +99,7 @@ L'audit détaillé des `60` questions `dans_le_champ` (`reports/figures/fig_anal
 | **Zone `doute` (`n = 6`)** | Prudence sans réponse péremptoire erronée | `83,3 %` de prudence (`5/6` : `1` clarif., `4` refus, `1` rép.) | **Partiel** |
 | **Citations inventées (`n = 68` appels LLM)** | `0 %` | **`0,0 %`** (`0/68`, `0` dégradé) | **Atteint** |
 | **Latence** | `< 10 s` en moyenne (vs PDF 127 à 128 p.) | Moyenne **`7,98 s`**, médiane **`7,00 s`** (`P95 = 20,9 s`) | **Atteint (moyenne / médiane)** |
-| **Audit manuel de fidélité** | `≥ 30` réponses : `≥ 85 %` fidèles, `0 %` erreur num. (`≤ 5 %` toléré), `≥ 90 %` prompt | À réaliser sur `reports/resultats_bruts_test.json` | **À faire** |
+| **Audit manuel de fidélité** | `≥ 30` réponses : `≥ 85 %` fidèles, `0 %` erreur num. (`≤ 5 %` toléré), `≥ 90 %` prompt | Exécuté sur `30` réponses test et `30` validation (`60,0 %` test / `63,3 %` val fidèles, `0 %` erreur num., `93,3 %` prompt ; relecture juriste en cours) | **Non atteint (fidélité de fond)** |
 | **Essai utilisateurs** | `≥ 10` testeurs, `≥ 80 %` d'avis positifs | Prévu avec le prototype web léger | **À faire** |
 
 ### 5.2 Lecture du faux refus sans modifier le seuil du protocole
@@ -113,5 +113,4 @@ Le seuil pré-test de `≤ 10 %` reste intact dans `docs/protocole_evaluation.md
 
 1. **Limites principales :** couverture de recherche en registre `soutenu` (`50,0 %`), `13/60` articles absents du top-15 initial, tendance de la zone `doute` à refuser plutôt qu'à demander une précision (`1/6`), latence extrême (`P95 = 20,9 s`) liée au temps de réflexion adaptatif du LLM, et forte sensibilité des pourcentages sur les petites strates (`n = 6`, `9`, `15`).
 2. **Prochaines étapes :**
-   - **Audit manuel de fidélité :** évaluation sur au moins `30` réponses stratifiées tirées de `reports/resultats_bruts_test.json` (incluant `≥ 5` renvois externes et `≥ 10` doubles évaluations).
-   - **Prototype web léger et essai utilisateurs :** déploiement de l'interface adaptée PC et smartphone (avec mode dégradé local sans LLM) puis essai auprès d'au moins `10` testeurs externes.
+   - **Finalisation juridique et terrain :** intégrer les retours datés de la juriste (`revue_juriste_270.csv` et `avis_juriste` sur l'audit de fidélité), mener la collecte de vraies questions d'usagers et l'essai auprès d'au moins `10` testeurs externes sur le prototype web (`src/app/interface.py` et `src/app/api.py`).

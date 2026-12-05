@@ -1,4 +1,4 @@
-"""Tests unitaires pour src/evaluation/recalibrage_refus.py (Jalon J6)."""
+"""Tests unitaires pour src/evaluation/recalibrage_refus.py."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ def _make_synthetic_validation_set(
 
 
 class TestRecalibrageRefus(unittest.TestCase):
-    """Vérifie le recalibrage OOF optimisé, les IC 95 %, les coûts et le garde-fou anti-test."""
+    """Vérifie le recalibrage hors-pli, les IC 95 %, les coûts et le garde-fou anti-test."""
 
     def test_blocks_test_dataset_guard(self) -> None:
         items, feats = _make_synthetic_validation_set()
@@ -162,7 +162,7 @@ class TestRecalibrageRefus(unittest.TestCase):
 
             self.assertEqual(report.n_total, len(items))
             self.assertEqual(len(report.rows), 3)
-            self.assertTrue(report.reference_label.startswith("Ref J5"))
+            self.assertTrue(report.reference_label.startswith("Ref ("))
             self.assertIn(report.selected_label, {r.label for r in report.rows})
             self.assertTrue(fig_path.exists())
             self.assertGreater(fig_path.stat().st_size, 5_000)
@@ -202,8 +202,8 @@ class TestRecalibrageRefus(unittest.TestCase):
             self.assertIn("brier_oof", records[0])
             self.assertIn("latence_q_ms", records[0])
 
-    def test_reproducibility_on_real_validation_j4_folds(self) -> None:
-        """Vérifie la reproductibilité stricte sur validation.json (189 questions) et ses plis J4."""
+    def test_reproducibility_on_real_validation_folds(self) -> None:
+        """Vérifie la reproductibilité stricte sur validation.json (189 questions) et ses plis CV."""
         val_items = load_validation_questions_dto(DEFAULT_VALIDATION_PATH)
         rng = np.random.default_rng(42)
         feats = np.vstack(
@@ -216,7 +216,7 @@ class TestRecalibrageRefus(unittest.TestCase):
         )
         cands = [
             RecalibrationCandidate("Recalibre (alpha=0.04)", max_false_refusal_rate=0.04),
-            RecalibrationCandidate("Ref J5 (alpha=0.10)", max_false_refusal_rate=0.10),
+            RecalibrationCandidate("Ref (alpha=0.10)", max_false_refusal_rate=0.10),
         ]
         rep1 = run_recalibrage_refus_cv(
             feats,
@@ -295,7 +295,7 @@ class TestRecalibrageRefus(unittest.TestCase):
         self.assertAlmostEqual(DEFAULT_STAGE1_TARGET_MAX_FAUX_REFUS_PCT, 5.0)
 
         def _row(alpha: float, fr: float, fr_lo: float, fr_hi: float, hc: float, doute: float) -> RecalibrationRow:
-            label = f"Ref J5 (alpha={alpha:.2f})" if alpha == 0.10 else f"Recalibre (alpha={alpha:.2f})"
+            label = f"Ref (alpha={alpha:.2f})" if alpha == 0.10 else f"Recalibre (alpha={alpha:.2f})"
             return RecalibrationRow(
                 label=label,
                 max_false_refusal_rate=alpha,
@@ -323,7 +323,7 @@ class TestRecalibrageRefus(unittest.TestCase):
                 n_parametres=7,
             )
 
-        # Table réelle observée sur validation.json (n=189, 5 plis J4)
+        # Table réelle observée sur validation.json (n=189, 5 plis CV)
         real_rows = [
             _row(0.02, 0.7, 0.0, 2.3, 11.4, 7.1),
             _row(0.04, 1.4, 0.0, 3.6, 31.4, 14.3),

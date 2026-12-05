@@ -51,7 +51,7 @@
     },
     {
       "composant": "BM25 enrichi (code du dépôt)",
-      "licence": "code de l'équipe",
+      "licence": "interne (dépôt)",
       "usage_commercial": "oui",
       "execution": "locale"
     },
@@ -80,9 +80,9 @@
     "nb_questions_observees": 189,
     "nb_appels_llm": 158,
     "part_questions_envoyees_llm_pct": 83.6,
-    "jetons_entree_moyens_par_appel": 1457.0,
-    "jetons_sortie_moyens_par_appel": 367.0,
-    "cout_observe_dollars": 0.052,
-    "cout_pour_100_questions_dollars": 0.0275
+    "jetons_entree_moyens_par_appel": 2398.0,
+    "jetons_sortie_moyens_par_appel": 1281.0,
+    "cout_observe_dollars": 0.1391,
+    "cout_pour_100_questions_dollars": 0.0736
   }
 }

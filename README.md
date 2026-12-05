@@ -7,8 +7,8 @@ Nous concevons et évaluons un assistant d'aide à la consultation de la **loi n
 3. **Synthèse explicative sourcée** accompagnée de l'extrait officiel exact et d'un avertissement documentaire.
 
 ## Contributeurs
-- **COMPAORE Alexis Awossonoyi** : Chef de projet et référent éthique *(suppléant Données & Qualité)*
-- **TAPSOBA Faridatou** : Responsable données et qualité *(suppléante Chef de projet)*
+- **COMPAORE Alexis Awossonoyi** : Chef de produit et référent éthique *(suppléant Données & Qualité)*
+- **TAPSOBA Faridatou** : Responsable données et qualité *(suppléante Chef de produit)*
 - **OUEDRAOGO Abdoul Aziz** : Responsable modélisation et intégration *(suppléant Éthique & Déploiement)*
 
 ## Structure du dépôt 
@@ -25,13 +25,13 @@ Projet_Integrateur_Equipe7/
 │   ├── raw/                  # Données brutes officielles (jamais modifiées)
 │   ├── overrides_articles.json # Correctifs vérifiés sur images de pages PDF
 │   └── processed/            # Corpus structuré (441 articles CSV/JSON), jeu d'évaluation et splits validation/test
-├── scripts/                  # Scripts CLI : OCR (extract_code_pdf_ocr.py), QA/split (qa_and_split_dataset.py) et recherche (run_retrieval_experiments.py)
+├── scripts/                  # Scripts CLI (extraction OCR, QA/split, expériences, embeddings, affinage, recalibrage, audit fidélité, export DOCX)
 ├── notebooks/                # Exploration (01), modélisation (02), évaluation finale (03) et coûts/comparaison (04)
 ├── src/                      # Code Python réutilisable (common, ingestion, retrieval, generation, evaluation, app)
 ├── models/                   # Artefacts auto-générés sans pickle (.npz, stage1_refusal.json, fiche_modele.json)
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Contrats techniques, protocole d'évaluation, guide LLM et surveillance modèle
-└── tests/                    # Tests automatisés (117 tests hors ligne + 2 tests LLM opt-in)
+└── tests/                    # Tests automatisés (123 tests hors ligne + 2 tests LLM opt-in, 125 au total)
 ```
 
 ## Documentation clé
@@ -54,7 +54,7 @@ Projet_Integrateur_Equipe7/
 - **Fichiers bruts locaux (`data/raw/`, conservés intacts) :**
   - `LOI_2026_decret_2026_0613 pf_promulguant_loi_n°013-2026_alp_code_travail_Burkina_Faso_cp.pdf` (127 pages, scan officiel du Journal Officiel) ;
   - `decret_no2026-0613_code_du_travail_new.pdf` (128 pages, copie scannée avec couche OCR préalable auditée et corrigée via `src/ingestion/parser.py` et 30 correctifs visuels dans `data/overrides_articles.json`).
-- **Jeu d'évaluation (`data/processed/jeu_evaluation_270.json`) :** 270 questions (206 étiquetées « aveugle » et 64 « equipe »), relues juridiquement, sans donnée personnelle. Toutes ont été produites par une chaîne d'agents IA (Google Gemini), puis relues par l'équipe et validées par la juriste ; le formulaire anonyme n'a donné aucune question utilisable (méthode : `docs/conception_jeu_evaluation.md` et `docs/reconstitution_generation_questions.md`). Les étiquettes « aveugle » et « equipe » ne désignent donc pas de vraies questions d'usagers (voir `reports/rapport_evaluation.md`, section 3).
+- **Jeu d'évaluation (`data/processed/jeu_evaluation_270.json`) :** 270 questions (206 étiquetées « aveugle » et 64 « equipe »), sans donnée personnelle. Le formulaire anonyme initial n'ayant donné aucune question exploitable, l'ensemble des 270 questions provient d'une génération synthétique (Google Gemini) en étapes séparées, suivie d'une relecture par nos contributeurs (`data/processed/origine_questions.csv` les réétiquette `generee_ia_relue`, et les retours datés dans `data/processed/revue_juriste_270.csv` restent en cours de consolidation avec la juriste ; méthode : `docs/conception_jeu_evaluation.md` et `docs/origine_questions_evaluation.md`). Les étiquettes historiques « aveugle » et « equipe » ne désignent donc pas de vraies questions d'usagers (voir `reports/rapport_evaluation.md`).
 - **Outils d'extraction, d'analyse et licences :** `RapidOCR` (licence Apache-2.0), `PyMuPDF`, `spaCy`, `nltk` (`SnowballStemmer`), `scikit-learn`, `matplotlib` et `seaborn` ; aucune donnée personnelle ni clé API stockée sur le dépôt.
 
 
@@ -168,10 +168,29 @@ uv run python scripts/run_retrieval_experiments.py --no-semantic
 uv run python scripts/run_retrieval_experiments.py --device cpu
 ```
 
-### 4. Tests automatisés (`tests/`)
+### 4. Autres scripts d'évaluation et d'export (`scripts/`)
 
 ```bash
-# Exécution complète (117 tests hors ligne, 2 tests LLM réels ignorés par défaut) :
+# Comparaison des modèles d'embeddings pré-entraînés contre BM25 (validation uniquement)
+uv run python scripts/run_comparaison_embeddings.py
+
+# Expérience d'affinage progressif E0-E3 sur multilingual-e5-small
+uv run python scripts/run_affinage.py
+
+# Recalibrage hors-pli du filtre amont Stage 1 sur validation
+uv run python scripts/run_recalibrage_refus.py
+
+# Export de l'audit manuel de fidélité (CSV + interface HTML hors ligne)
+uv run python scripts/export_audit_fidelite.py
+
+# Conversion d'un rapport Markdown vers DOCX / PDF
+uv run python scripts/export_rapport_docx.py --entree reports/rapport_evaluation.md
+```
+
+### 5. Tests automatisés (`tests/`)
+
+```bash
+# Exécution complète (123 tests hors ligne, 2 tests LLM réels ignorés par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 

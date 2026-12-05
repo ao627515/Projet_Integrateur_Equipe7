@@ -560,7 +560,7 @@ def plot_error_analysis(
 
     fig, axes = plt.subplots(2, 2, figsize=(15.0, 10.5))
     fig.suptitle(
-        f"Analyse des erreurs — {report.model_name} (n={report.n_in_scope} dans le champ)",
+        f"Analyse des erreurs : {report.model_name} (n={report.n_in_scope} dans le champ)",
         fontsize=13,
         fontweight="bold",
         y=0.98,

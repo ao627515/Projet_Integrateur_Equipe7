@@ -1,4 +1,4 @@
-"""Tests de la mesure des coûts (A4), sur données fictives : aucun modèle n'est chargé."""
+"""Tests de la mesure des coûts, sur données fictives : aucun modèle n'est chargé."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class TestCoutApi(unittest.TestCase):
         self.assertAlmostEqual(cout_appel(1_000_000, 1_000_000), 0.60)
 
     def test_retrouve_le_cout_du_j5(self) -> None:
-        # Totaux du passage unique J5 : 68 appels sur 81 questions, 0,0621 $.
+        # Totaux du passage unique sur test : 68 appels sur 81 questions, 0,0621 $.
         jetons = [(162_104, 91_799)] + [(0, 0)] * 80
         resultat = cout_pour_n_questions(jetons, n=100)
         self.assertAlmostEqual(resultat["cout_observe_dollars"], 0.0621, places=4)

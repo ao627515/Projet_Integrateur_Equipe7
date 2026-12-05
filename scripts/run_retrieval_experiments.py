@@ -80,7 +80,11 @@ def main() -> int:
         embedding_model=args.embedding_model,
         embedding_device=args.device,
     )
-    result = RetrievalExperimentPipeline(config).run()
+    try:
+        result = RetrievalExperimentPipeline(config).run()
+    except (FileNotFoundError, PermissionError, ValueError, RuntimeError) as exc:
+        print(f"Erreur d'exécution : {exc}", file=sys.stderr)
+        return 2
     rows = result["rows"]
     print(
         f"Journal mis à jour : {config.journal_path} "

@@ -1,5 +1,12 @@
 # Modèles de recherche documentaire : fonctionnement, justification et résultats
 
+> **État actif du prototype (`config/prototype_config.json`, `models/fiche_modele.json`) :**
+> - **Référence lexicale officielle :** `BM25 enrichi` (`29,5 %` / `29,8 %` de `Succès@5` aveugle en validation, `15,6 %` en test).
+> - **Chaîne de recherche active :** `Hybride (BM25 enrichi 0,1 + intfloat/multilingual-e5-large 0,9, top-15)` + `Cross-Encoder jinaai/jina-reranker-v2-base-multilingual (top-5)` (ou hybride sans Cross-Encoder sur CPU ou pour un usage commercial ; voir `reports/conclusion_j6.md`).
+> - **Filtre amont recalibré (`Stage1RefusalFilter`, `alpha = 0,04`) :** seuils `tau_doute = 0,779` et `tau_refus = 0,800`, ramenant les faux refus hors-pli de `6,4 %` à **`1,4 %`** `[0,0 ; 3,6]` pour `31,4 %` de rejet hors champ sur `validation.json` *(mesures optimistes sur données de réglage, à confirmer sur de vraies questions d'usagers)*.
+>
+> Les sections 2 à 7 ci-dessous détaillent la modélisation et les **mesures initiales avant recalibrage Stage 1**, figées lors du passage unique sur `test.json`.
+
 **Corpus évalué :** *Loi n° 013-2026/ALP du 6 mai 2026 portant Code du travail au Burkina Faso* (441 articles, promulguée par décret n° 2026-0613/PF du 25 mai 2026, publiée au Journal Officiel Spécial N°23 du 29 mai 2026).  
 **Périmètre des mesures :** jeu `data/processed/validation.json` (189 questions : 140 `dans_le_champ` dont 105 `aveugle` et 35 `equipe`, 35 `hors_champ`, 14 `doute`), en validation croisée `StratifiedGroupKFold` (`k=5`, `random_state=42`). Le jeu `data/processed/test.json` (81 questions) reste strictement verrouillé.
 
@@ -126,7 +133,7 @@ Conformément à `docs/protocole_evaluation.md` (Section 3.1), une fusion par ra
 | `Modele 6c : multilingual-e5-large` | `63,8 % (± 5,9)` | `60,9 % (± 6,3)` | `48,6 %` | `31,4 %` | `5,7 %` |
 | `Modele 7 : Hyb. RRF (50/50)` | `54,2 % (± 7,7)` | `51,5 % (± 7,5)` | `37,6 %` | `31,4 %` | `5,7 %` |
 | **`Reglage OOF : Hyb. (BM25 0,1 + E5)`** | **`64,7 % (± 5,4)`** | **`61,3 % (± 5,3)`** | **`51,0 %`** | `31,4 %` | `5,7 %` |
-| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `37,1 %` | `7,1 %` |
+| **`Modele 8 : Hyb. + Cross-Encoder`** | **`75,1 % (± 7,3)`** | **`70,2 % (± 7,7)`** | **`54,3 %`** | `37,1 %` | `7,1 %` *(C)* / `6,4 %` *(D)* |
 
 ---
 
@@ -146,7 +153,7 @@ Pour garantir le respect strict du plafond `faux refus ≤ 10 %` sans sur-ajuste
 3. **Signaux généraux non colinéaires et logits bruts :** passage de `17` à `6` variables orthogonales (`s1`, `z_s1` dense, `z_s1` BM25 et logits décompressés du Cross-Encoder `l1`, `l1 - l2`, moyenne top-5) avec régularisation L2 (`C=0,1`), sans aucune liste de mots-clés ni prototypes thématiques.
 4. **Séparation explicite en 3 zones (`decide_prob_action`) :** distinction entre `"repondre"`, `"demander_clarification"` et `"refuser_hors_champ"` avec suivi de la matrice `3 × 3` et visualisation dans `reports/figures/fig_modelisation_refus_3zones.png`.
 
-### Ablation hors-pli de la détection du hors champ (`faux refus ≤ 10 %` respecté partout)
+### Mesures antérieures : ablation initiale avant recalibrage Stage 1 (`faux refus ≤ 10 %`, figée pour `test.json`)
 
 | Stratégie comparée (5 plis `StratifiedGroupKFold`) | Refus `hors_champ` OOF | Faux refus OOF | Prudence `doute` OOF | Clarif. `doute` OOF | `AUC-ROC` hors-pli | Latence |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -155,7 +162,7 @@ Pour garantir le respect strict du plafond `faux refus ≤ 10 %` sans sur-ajuste
 | **`C`. Cross-Encoder seul (`s1`, `Δ12`)** | **`37,1 %`** | **`7,1 %`** | `7,1 %` | `0,0 %` | **`0,780`** | `150,1 ms` |
 | **`D`. Cross-Encoder + Multi-signaux OOF`** | **`37,1 %`** | **`6,4 %`** | `28,6 %` | `0,0 %` | **`0,780`** | `150,1 ms` |
 
-**Matrice 3 × 3 hors-pli pour `D` (`tau_doute = 0,675`, `tau_refus = 0,675`, `fig_modelisation_refus_3zones.png`) :**
+**Matrice 3 × 3 antérieure hors-pli pour `D` (`tau_doute = 0,675`, `tau_refus = 0,675`, avant recalibrage à `alpha = 0,04`, `fig_modelisation_refus_3zones.png`) :**
 
 | Statut réel | `repondre` | `demander_clarification` | `refuser_hors_champ` |
 | :--- | :---: | :---: | :---: |

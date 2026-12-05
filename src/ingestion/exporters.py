@@ -94,7 +94,7 @@ def render_comparison_report(
 ) -> str:
     """Construit le rapport Markdown de contrôle d'extraction et de comparaison."""
     lines = [
-        "# Rapport d'extraction locale PDF & Comparaison — Code du travail 2026",
+        "# Rapport d'extraction locale PDF et Comparaison (Code du travail 2026)",
         "",
         f"- **PDF Journal Officiel (JO Spécial n° 23, 29 mai 2026) :** `{pdf_adobe_name}` ({nb_pages_adobe} pages)",
         f"  - Articles parsés : **{anom_adobe['total_articles']}** (min={anom_adobe['min_numero']}, max={anom_adobe['max_numero']})",
@@ -116,9 +116,9 @@ def render_comparison_report(
     if anom_adobe["suspect_articles"]:
         lines.append("## Articles suspects (PDF JO) à vérifier sur image")
         for s in anom_adobe["suspect_articles"][:max_suspects]:
-            lines.append(f"- **Art. {s['numero']}** ({', '.join(s['pages_pdf'])}) — `{', '.join(s['reasons'])}` : {s['extrait']}")
+            lines.append(f"- **Art. {s['numero']}** ({', '.join(s['pages_pdf'])}) : `{', '.join(s['reasons'])}` : {s['extrait']}")
     if divergences:
         lines.append("\n## Divergences PDF JO vs PDF Scanné (OCR local)")
         for d in divergences[:max_divergences]:
-            lines.append(f"- **Art. {d['numero']}** — `{d['type']}` (sim={d['similarity']}) | JO={d['pages_a']} | Scan={d['pages_b']}")
+            lines.append(f"- **Art. {d['numero']}** : `{d['type']}` (sim={d['similarity']}) | JO={d['pages_a']} | Scan={d['pages_b']}")
     return "\n".join(lines)

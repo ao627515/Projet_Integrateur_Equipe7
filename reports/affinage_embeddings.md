@@ -2,8 +2,8 @@
 
 - **Modèle léger évalué** : `intfloat/multilingual-e5-small` (licence `MIT`, usage commercial : Oui).
 - **Jeu évalué** : `validation.json` uniquement (140 `dans_le_champ`, 105 `aveugle`, 441 articles ; zéro accès à `test.json`).
-- **Protocole** : 5 plis `StratifiedGroupKFold` (graine `42`), bootstrap apparié par famille (10000 tirages), perte `MultipleNegativesRankingLoss`, arrêt précoce (patience 2).
-- **Limites (à lire avant les résultats)** : dans chaque pli, l'époque retenue est celle où la perte du pli évalué est la plus basse ; ce même pli sert ensuite à mesurer le `Succès@5`. Les scores des régimes affinés (`E1` à `E3`) sont donc optimistes. Une mesure sans ce biais demanderait un nombre d'époques fixé à l'avance, ou un arrêt précoce sur une partie des plis d'entraînement. De plus, les questions d'entraînement et d'évaluation viennent du même générateur (Google Gemini) : une partie du gain peut venir de l'apprentissage de son style. Le lot de vraies questions d'usagers (B7) tranchera.
+- **Protocole** : 5 plis `StratifiedGroupKFold` (graine `42`), bootstrap apparié par famille (10000 tirages), perte `MultipleNegativesRankingLoss`, arrêt précoce (patience 2). Les scores du tableau 1 sont calculés par agrégation hors-pli globale sur les `105` questions `aveugle` (expliquant un écart de `0,1` à `0,4 pt` avec les moyennes par pli de `reports/journal_experiences.csv` et du tableau 2).
+- **Limites (à lire avant les résultats)** : dans chaque pli, l'époque retenue est celle où la perte du pli évalué est la plus basse ; ce même pli sert ensuite à mesurer le `Succès@5`. Les scores des régimes affinés (`E1` à `E3`) sont donc optimistes. Une mesure sans ce biais demanderait un nombre d'époques fixé à l'avance, ou un arrêt précoce sur une partie des plis d'entraînement. De plus, les questions d'entraînement et d'évaluation viennent du même générateur (Google Gemini) : une partie du gain peut venir de l'apprentissage de son style. Le lot indépendant de vraies questions d'usagers tranchera.
 - **Matériel** : Windows AMD64 (cuda).
 
 ## 1. Comparaison hors-pli des 4 régimes
