@@ -1,4 +1,4 @@
-"""Orchestrateur du contrôle qualité et du split 70/30 (injection de dépendances)."""
+"""Point d'entrée du contrôle qualité et du split 70/30 (injection de dépendances)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Orchestrateur du pipeline d'ingestion PDF/OCR (injection de dépendances)."""
+"""Point d'entrée du pipeline d'ingestion PDF/OCR (injection de dépendances)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from src.ingestion.parser import CodeTravailParser
 
 
 class IngestionPipeline:
-    """Orchestre extraction, parsing, fusion, overrides et exports structurés."""
+    """Enchaîne extraction, parsing, fusion, overrides et exports structurés."""
 
     def __init__(
         self,

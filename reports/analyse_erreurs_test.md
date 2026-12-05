@@ -36,7 +36,7 @@ Le **bootstrap** est une méthode statistique de rééchantillonnage avec remise
 | vs **Hybride (`BM25 + E5`)** | `toutes` (`n = 60`) | `+5,0 pts` `[-4,8 ; +14,8]` | `+1,9 pts` `[-8,0 ; +11,6]` | Non significatif à `95 %` |
 | *Hybride (`BM25 + E5`) vs **BM25 brut*** | `aveugle` (`n = 45`) | `+44,4 pts` `[+27,3 ; +62,2]` | `+38,9 pts` `[+25,8 ; +52,6]` | **Solide** |
 
-L'essentiel du gain vient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
+La principale source de gain provient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
 
 *Figure associée : `reports/figures/fig_bootstrap_gains_test.png`.*
 

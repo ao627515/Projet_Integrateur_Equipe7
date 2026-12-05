@@ -713,7 +713,7 @@ def _rows_to_csv_text(rows: Sequence[Mapping[str, str]]) -> str:
 
 
 class FidelityAuditRunner:
-    """Orchestre l'échantillonnage, la génération (avec cache/reprise) et l'export CSV atomique."""
+    """Enchaîne l'échantillonnage, la génération (avec cache/reprise) et l'export CSV atomique."""
 
     def __init__(
         self,
