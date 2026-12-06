@@ -66,7 +66,7 @@ Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de 
 
 | Indicateur | Cible | Validation | Test |
 | :--- | :---: | :---: | :---: |
-| Réponses fidèles | ≥ `85 %` | `63,3 %` (19/30) | `60,0 %` (18/30) |
+| Réponses fidèles | ≥ `85 %` | `63,3 %` (19/30) | `60,0 %` (18/30) ; `56,7 %` (17/30) avec l'avis de la juriste |
 | Erreurs sur les nombres | ≤ `5 %` | `0 %` | `0 %` |
 | Renvoi externe signalé | N/A | `87,5 %` (7/8) | `100 %` (8/8) |
 | Prompt entièrement respecté | ≥ `90 %` | `93,3 %` | `93,3 %` |
@@ -75,8 +75,9 @@ Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de 
 - **La cible de fidélité n'est pas atteinte.** En revanche, aucun nombre n'est faux et le prompt est bien respecté.
 - **La cause principale vient de la recherche, pas du LLM.** Sur les 23 réponses non fidèles, environ 19 ratent un article attendu qui n'était pas dans les 5 articles fournis. Le LLM le signale au lieu d'inventer.
 - **Trois erreurs viennent du LLM lui-même :** une règle inversée (`Q217`, art. 413), un article fourni mais ignoré (`Q244`, art. 185) et un article coupé par l'OCR (`Q107`, art. 138).
+- **La juriste est plus sévère que nous.** Sur les 10 fiches de test qu'elle a relues, elle est d'accord avec nous sur 6. Elle juge erronées deux réponses que nous trouvions acceptables : `Q029` affirme qu'aucun seuil d'effectif n'existe alors que l'art. 278 en fixe un, et `Q042` ajoute une déduction pratique absente du texte. Notre grille, centrée sur les 5 extraits fournis, sous-estime donc les erreurs vues par un usager (`reports/audit_fidelite_juriste_bilan.md`).
 - **Le rappel « aide documentaire » manque dans 4 réponses sur 60.** Il doit être ajouté systématiquement côté code lorsqu'il est absent.
 
-**Conséquence pour le prototype :** améliorer d'abord le rappel des articles complémentaires (fournir plus de 5 articles au LLM, ou ajouter les articles cités en renvoi), avant de toucher au prompt.
+**Conséquence pour le prototype :** améliorer d'abord le rappel des articles complémentaires (fournir plus de 5 articles au LLM, ou ajouter les articles cités en renvoi), avant de toucher au prompt. Pour la version suivante, le prompt devra aussi interdire d'affirmer qu'une règle n'existe pas quand elle manque seulement dans les extraits (remarque de la juriste sur `Q029`).
 
-*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json` et `reports/audit_fidelite_test_30_bilan.json`. La relecture partielle par la juriste (`10` fiches ciblées par jeu, colonne `avis_juriste`) reste en cours d'intégration.*
+*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json` et `reports/audit_fidelite_test_30_bilan.json`. La juriste a relu les 10 premières fiches du test (et non les 10 fiches tirées, dont les renvois externes) ; son bilan est dans `reports/audit_fidelite_juriste_bilan.md`.*
