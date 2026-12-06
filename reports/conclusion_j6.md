@@ -80,4 +80,4 @@ Deux annotateurs ont jugé chacun 30 réponses de validation et 30 réponses de 
 
 **Conséquence pour le prototype :** améliorer d'abord le rappel des articles complémentaires (fournir plus de 5 articles au LLM, ou ajouter les articles cités en renvoi), avant de toucher au prompt. Pour la version suivante, le prompt devra aussi interdire d'affirmer qu'une règle n'existe pas quand elle manque seulement dans les extraits (remarque de la juriste sur `Q029`).
 
-*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json` et `reports/audit_fidelite_test_30_bilan.json`. La juriste a relu les 10 premières fiches du test (et non les 10 fiches tirées, dont les renvois externes) ; son bilan est dans `reports/audit_fidelite_juriste_bilan.md`.*
+*Fichiers de référence : `reports/audit_fidelite_validation_30_bilan.json`, `reports/audit_fidelite_test_30_bilan.json`, `reports/audit_fidelite_test_30_juriste.csv` et `reports/audit_fidelite_juriste_bilan.md` (10 premières fiches du test relues par la juriste ; fiches à renvoi externe et validation non encore relues).*
