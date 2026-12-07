@@ -30,10 +30,10 @@ from src.retrieval.schemas import ArticleDTO, load_articles_dto
 
 
 class SafetyTests(unittest.TestCase):
-    """Vérifie la validation des entrées, le refus des fraudes, le masquage PII et le prompt v1.2."""
+    """Vérifie la validation des entrées, le refus des fraudes, le masquage PII et le prompt v1.3."""
 
     def test_system_prompt_includes_illicit_requests_rule(self) -> None:
-        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.2")
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.3")
         self.assertIn("Demandes illicites ou frauduleuses", SYSTEM_PROMPT)
 
     def test_validate_question_text_boundaries(self) -> None:

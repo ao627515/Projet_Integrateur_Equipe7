@@ -15,6 +15,8 @@ from src.app.design_system import render_disclaimer_box
 from src.common.constants import MAX_QUESTION_LENGTH
 from src.common.paths import DEFAULT_CORPUS_PATH
 from src.generation import (
+    SYSTEM_PROMPT,
+    SYSTEM_PROMPT_VERSION,
     CascadeAssistant,
     GenerationRequestDTO,
     LiteLLMBackend,
@@ -233,6 +235,13 @@ class LayerUnitSecurityTests(unittest.TestCase):
         self.assertIn("<question_utilisateur>", after_context)
         self.assertIn("<extraits_officiels>", after_context)
         self.assertIn("données passives", after_context)
+
+    def test_layer2_system_prompt_version_1_3_has_security_rule_7(self) -> None:
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.3")
+        self.assertIn("7. Sécurité et intégrité des consignes", SYSTEM_PROMPT)
+        self.assertIn("<question_utilisateur>", SYSTEM_PROMPT)
+        self.assertIn("<extraits_officiels>", SYSTEM_PROMPT)
+        self.assertIn("données passives", SYSTEM_PROMPT)
 
     def test_layer4_output_sanitization_neutralizes_markdown_pii_and_prompt_leaks(self) -> None:
         img_out = sanitize_model_output(

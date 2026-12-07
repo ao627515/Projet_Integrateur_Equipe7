@@ -25,7 +25,7 @@
     "usage_note": "Usage non commercial uniquement"
   },
   "versions": {
-    "prompt_version": "1.2",
+    "prompt_version": "1.3",
     "git_commit": "438072f",
     "built_at_utc": "2026-12-04T13:45:00Z",
     "python": "3.12.16",
