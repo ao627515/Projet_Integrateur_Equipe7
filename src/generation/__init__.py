@@ -16,11 +16,14 @@ from src.generation.prompts import (
     build_verification_user_prompt,
 )
 from src.generation.safety import (
+    OutputSanitizationResult,
     PiiCheckResult,
     SafetyDecision,
     check_illicit_request,
     check_prompt_injection,
     detect_and_redact_pii,
+    sanitize_input_text,
+    sanitize_model_output,
     validate_question_text,
 )
 from src.generation.schemas import (
@@ -56,6 +59,7 @@ __all__ = [
     "LLMConfigDTO",
     "LLMRefusalVerifier",
     "LiteLLMBackend",
+    "OutputSanitizationResult",
     "PiiCheckResult",
     "ReasoningEffortType",
     "RoutingStrategyType",
@@ -69,6 +73,8 @@ __all__ = [
     "detect_and_redact_pii",
     "has_provider_api_key",
     "load_llm_config",
+    "sanitize_input_text",
+    "sanitize_model_output",
     "try_build_cascade_assistant",
     "validate_question_text",
 ]

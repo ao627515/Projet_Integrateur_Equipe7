@@ -223,6 +223,33 @@ class AppApiAndDesignTests(unittest.TestCase):
             ).ask("Quel est le préavis ?")
         self.assertIn("Délai d'attente dépassé", str(ctx_time.exception))
 
+    def test_api_rate_limiting_returns_429(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path, corpus_path, models_dir, log_path = _setup_temp_artifacts(tmp)
+            service = AssistantService.from_artifacts(
+                config_path=cfg_path,
+                corpus_path=corpus_path,
+                models_dir=models_dir,
+                embedding_backend=_FakeEmbeddingBackend("MiniLM"),
+                enable_llm=False,
+                app_log_path=log_path,
+            )
+            app = create_app(
+                service=service,
+                rate_limit_max_requests=2,
+                rate_limit_window_seconds=60.0,
+            )
+            with TestClient(app) as client:
+                payload = {
+                    "question": "Combien de fois peut-on renouveler une période d'essai ?",
+                    "mode": "articles_seulement",
+                }
+                self.assertEqual(client.post("/ask", json=payload).status_code, 200)
+                self.assertEqual(client.post("/ask", json=payload).status_code, 200)
+                r_429 = client.post("/ask", json=payload)
+                self.assertEqual(r_429.status_code, 429)
+                self.assertIn("Trop de requêtes", r_429.json()["detail"])
+
 
 if __name__ == "__main__":
     unittest.main()

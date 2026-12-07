@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import logging
+import os
+import threading
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Callable
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 
 from src.app.schemas import AskRequestDTO, AskResponseDTO, HealthResponseDTO
 from src.app.service import AssistantService
@@ -15,10 +19,47 @@ from src.generation.prompts import SYSTEM_PROMPT_VERSION
 logger = logging.getLogger(__name__)
 
 
+class _InMemoryRateLimiter:
+    """Limiteur simple par fenêtre glissante en mémoire pour protéger POST /ask."""
+
+    def __init__(self, max_requests: int, window_seconds: float = 60.0) -> None:
+        self.max_requests = int(max_requests)
+        self.window_seconds = float(window_seconds)
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        """Retourne True si le client reste sous le plafond sur la fenêtre."""
+        if self.max_requests <= 0:
+            return True
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            bucket = self._hits[key]
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= self.max_requests:
+                return False
+            bucket.append(now)
+            return True
+
+
+def _resolve_rate_limit(explicit: int | None) -> int:
+    if explicit is not None:
+        return int(explicit)
+    raw = os.environ.get("API_RATE_LIMIT_PER_MINUTE", "30").strip()
+    try:
+        return int(raw)
+    except ValueError:
+        return 30
+
+
 def create_app(
     service: AssistantService | None = None,
     *,
     startup_loader: Callable[[], AssistantService] | None = None,
+    rate_limit_max_requests: int | None = None,
+    rate_limit_window_seconds: float = 60.0,
 ) -> FastAPI:
     """Construit l'application FastAPI avec injection de service ou chargement lifespan."""
 
@@ -47,6 +88,10 @@ def create_app(
     )
     application.state.service = service
     application.state.startup_error = None
+    limiter = _InMemoryRateLimiter(
+        max_requests=_resolve_rate_limit(rate_limit_max_requests),
+        window_seconds=rate_limit_window_seconds,
+    )
 
     def _require_service() -> AssistantService:
         active_service: AssistantService | None = application.state.service
@@ -79,7 +124,13 @@ def create_app(
         response_model=AskResponseDTO,
         summary="Soumettre une question juridique au pipeline documentaire",
     )
-    def ask(payload: AskRequestDTO) -> AskResponseDTO:
+    def ask(payload: AskRequestDTO, request: Request) -> AskResponseDTO:
+        client_key = request.client.host if request.client else "unknown"
+        if not limiter.allow(client_key):
+            raise HTTPException(
+                status_code=429,
+                detail="Trop de requêtes : veuillez patienter avant de soumettre une nouvelle question.",
+            )
         active_service = _require_service()
         try:
             return active_service.ask(
