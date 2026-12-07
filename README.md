@@ -190,7 +190,7 @@ uv run python scripts/export_rapport_docx.py --entree reports/rapport_evaluation
 ### 5. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (127 tests réussis, dont 4 API ; 2 tests LLM réels ignorés par défaut) :
+# Exécution complète (128 tests réussis, dont 4 API ; 3 tests LLM réels ignorés par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 
