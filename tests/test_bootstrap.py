@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 from src.evaluation.bootstrap import (
     COLONNES_ATTENDUES,
     bootstrap_apparie,
+    bootstrap_sous_groupes,
     charger_resultats,
     convertir_binaire,
     tracer_intervalles,
@@ -121,6 +122,27 @@ class TestBootstrap(unittest.TestCase):
     def test_graphique_vide(self) -> None:
         with self.assertRaises(ValueError):
             tracer_intervalles([])
+
+    def test_bootstrap_sous_groupes(self) -> None:
+        res_reg = bootstrap_sous_groupes(
+            self.lignes, systeme="Hybride", colonne="registre", n_iterations=500
+        )
+        par_mod = {row["modalite"]: row for row in res_reg}
+        self.assertEqual(sum(row["n_questions"] for row in res_reg), 5)
+        for row in res_reg:
+            self.assertLessEqual(row["succes5_ic95_bas"], row["succes5_pct"])
+            self.assertGreaterEqual(row["succes5_ic95_haut"], row["succes5_pct"])
+            self.assertLessEqual(row["faux_refus_ic95_bas"], row["faux_refus_pct"])
+            self.assertGreaterEqual(row["faux_refus_ic95_haut"], row["faux_refus_pct"])
+        self.assertGreaterEqual(len(par_mod), 1)
+
+        res_multi = bootstrap_sous_groupes(
+            self.lignes, systeme="Hybride", colonne="mono_vs_multi", n_iterations=200
+        )
+        self.assertTrue({r["modalite"] for r in res_multi} <= {"mono_article", "multi_articles"})
+
+        with self.assertRaises(ValueError):
+            bootstrap_sous_groupes(self.lignes, systeme="Hybride", colonne="colonne_absente")
 
 
 class TestRefus(unittest.TestCase):

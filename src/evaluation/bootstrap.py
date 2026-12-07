@@ -124,6 +124,34 @@ def _lignes_par_question(
     return resultat
 
 
+def _bootstrap_moyenne_par_famille(
+    valeurs: list[float],
+    fiches: list[dict[str, Any]],
+    n_iterations: int,
+    graine: int,
+) -> tuple[int, float, float, float]:
+    """Calcule moyenne et IC 95 % par tirage bootstrap avec remise par famille_id."""
+    groupes = build_group_ids(fiches)
+    familles = sorted(set(groupes))
+    pos_par_famille = {famille: i for i, famille in enumerate(familles)}
+    somme_par_famille = np.zeros(len(familles))
+    taille_par_famille = np.zeros(len(familles))
+    for groupe, val in zip(groupes, valeurs):
+        position = pos_par_famille[groupe]
+        somme_par_famille[position] += val
+        taille_par_famille[position] += 1
+
+    rng = np.random.default_rng(graine)
+    n_familles = len(familles)
+    moyennes = np.zeros(n_iterations)
+    for b in range(n_iterations):
+        tirage = rng.integers(0, n_familles, size=n_familles)
+        moyennes[b] = somme_par_famille[tirage].sum() / taille_par_famille[tirage].sum()
+
+    ic_bas, ic_haut = np.percentile(moyennes, [2.5, 97.5])
+    return n_familles, float(np.mean(valeurs)), float(ic_bas), float(ic_haut)
+
+
 def bootstrap_apparie(
     lignes: list[dict[str, Any]],
     systeme: str,
@@ -164,25 +192,11 @@ def bootstrap_apparie(
             raise ValueError(f"Question {id_question} : {metrique} vide alors qu'elle est dans le champ.")
         ecarts.append(valeur_sys - valeur_ref)
 
-    # Regroupement par famille : somme des écarts et nombre de questions par famille.
+    # Regroupement par famille : moyenne et IC 95 % de l'écart individuel.
     fiches = [{"id": i, "famille_id": lignes_sys[i]["famille_id"]} for i in ids]
-    groupes = build_group_ids(fiches)
-    familles = sorted(set(groupes))
-    somme_par_famille = np.zeros(len(familles))
-    taille_par_famille = np.zeros(len(familles))
-    for groupe, ecart in zip(groupes, ecarts):
-        position = familles.index(groupe)
-        somme_par_famille[position] += ecart
-        taille_par_famille[position] += 1
-
-    rng = np.random.default_rng(graine)
-    n_familles = len(familles)
-    moyennes = np.zeros(n_iterations)
-    for b in range(n_iterations):
-        tirage = rng.integers(0, n_familles, size=n_familles)
-        moyennes[b] = somme_par_famille[tirage].sum() / taille_par_famille[tirage].sum()
-
-    ic_bas, ic_haut = np.percentile(moyennes, [2.5, 97.5])
+    n_familles, moyenne, ic_bas, ic_haut = _bootstrap_moyenne_par_famille(
+        ecarts, fiches, n_iterations, graine
+    )
     return {
         "systeme": systeme,
         "reference": reference,
@@ -190,13 +204,85 @@ def bootstrap_apparie(
         "origine": origine if origine is not None else "toutes",
         "n_questions": len(ids),
         "n_familles": n_familles,
-        "ecart_pts": round(100.0 * float(np.mean(ecarts)), 1),
-        "ic95_bas_pts": round(100.0 * float(ic_bas), 1),
-        "ic95_haut_pts": round(100.0 * float(ic_haut), 1),
+        "ecart_pts": round(100.0 * moyenne, 1),
+        "ic95_bas_pts": round(100.0 * ic_bas, 1),
+        "ic95_haut_pts": round(100.0 * ic_haut, 1),
         "significatif": bool(ic_bas > 0),
         "n_iterations": n_iterations,
         "graine": graine,
     }
+
+
+def _cle_sous_groupe(ligne: dict[str, Any], colonne: str) -> str:
+    """Extrait ou dérive l'étiquette d'un sous-groupe pour une ligne dans le champ."""
+    if colonne == "mono_vs_multi":
+        nb = ligne.get("nb_articles_attendus")
+        if nb is None:
+            raise ValueError(f"Question {ligne['id_question']} : nb_articles_attendus vide.")
+        return "mono_article" if int(nb) <= 1 else "multi_articles"
+    if colonne == "renvoi_externe":
+        return "avec_renvoi" if ligne.get("strate") == "dans_le_champ__renvoi" else "sans_renvoi"
+    if colonne not in ligne:
+        raise ValueError(f"Colonne de regroupement inconnue : {colonne!r}.")
+    val = str(ligne[colonne] or "").strip()
+    return val if val else "non_renseigne"
+
+
+def bootstrap_sous_groupes(
+    lignes: list[dict[str, Any]],
+    systeme: str = "Selected_CascadeLLM",
+    colonne: str = "registre",
+    n_iterations: int = 10_000,
+    graine: int = DEFAULT_RANDOM_STATE,
+) -> list[dict[str, Any]]:
+    """Calcule Succès@5, Rappel@5 et faux refus par sous-groupe avec IC 95 % bootstrap par famille."""
+    dans_champ = [
+        l for l in lignes if l["systeme"] == systeme and statut_champ(l) == "dans_le_champ"
+    ]
+    if not dans_champ:
+        raise ValueError(f"Aucune question dans le champ pour le système {systeme!r}.")
+
+    groupes_lignes: dict[str, list[dict[str, Any]]] = {}
+    for l in dans_champ:
+        cle = _cle_sous_groupe(l, colonne)
+        groupes_lignes.setdefault(cle, []).append(l)
+
+    resultats: list[dict[str, Any]] = []
+    for modalite in sorted(groupes_lignes):
+        sous = sorted(groupes_lignes[modalite], key=lambda item: item["id_question"])
+        fiches = [{"id": l["id_question"], "famille_id": l["famille_id"]} for l in sous]
+        s5_vals = [float(l["succes5"]) for l in sous]
+        r5_vals = [float(l["rappel5"]) for l in sous]
+        fr_vals = [1.0 if str(l["decision_refus"]).strip() != "repondre" else 0.0 for l in sous]
+
+        n_familles, s5_moy, s5_bas, s5_haut = _bootstrap_moyenne_par_famille(
+            s5_vals, fiches, n_iterations, graine
+        )
+        _, r5_moy, r5_bas, r5_haut = _bootstrap_moyenne_par_famille(
+            r5_vals, fiches, n_iterations, graine
+        )
+        _, fr_moy, fr_bas, fr_haut = _bootstrap_moyenne_par_famille(
+            fr_vals, fiches, n_iterations, graine
+        )
+        resultats.append(
+            {
+                "systeme": systeme,
+                "colonne": colonne,
+                "modalite": modalite,
+                "n_questions": len(sous),
+                "n_familles": n_familles,
+                "succes5_pct": round(100.0 * s5_moy, 1),
+                "succes5_ic95_bas": round(100.0 * s5_bas, 1),
+                "succes5_ic95_haut": round(100.0 * s5_haut, 1),
+                "rappel5_pct": round(100.0 * r5_moy, 1),
+                "rappel5_ic95_bas": round(100.0 * r5_bas, 1),
+                "rappel5_ic95_haut": round(100.0 * r5_haut, 1),
+                "faux_refus_pct": round(100.0 * fr_moy, 1),
+                "faux_refus_ic95_bas": round(100.0 * fr_bas, 1),
+                "faux_refus_ic95_haut": round(100.0 * fr_haut, 1),
+            }
+        )
+    return resultats
 
 
 def tracer_intervalles(
@@ -262,6 +348,7 @@ def tracer_intervalles(
 __all__ = [
     "COLONNES_ATTENDUES",
     "bootstrap_apparie",
+    "bootstrap_sous_groupes",
     "charger_resultats",
     "convertir_binaire",
     "statut_champ",

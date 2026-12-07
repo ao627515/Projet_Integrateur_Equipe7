@@ -190,7 +190,7 @@ uv run python scripts/export_rapport_docx.py --entree reports/rapport_evaluation
 ### 5. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (123 tests hors ligne, 2 tests LLM réels ignorés par défaut) :
+# Exécution complète (127 tests réussis, dont 4 API ; 2 tests LLM réels ignorés par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 
@@ -199,6 +199,11 @@ Pour exécuter les tests d'intégration LLM réels avec les clés de `.env` (Pow
 ```powershell
 $env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py tests/test_safety.py -v
 ```
+
+## Licence
+
+- **Code du dépôt :** licence **MIT** (voir [LICENSE](LICENSE)).
+- **Modèles pré-entraînés :** `intfloat/multilingual-e5-large` (`MIT`), `BM25` & `RapidOCR` (`Apache-2.0`), et `jinaai/jina-reranker-v2-base-multilingual` (`CC-BY-NC-4.0`, usage non commercial uniquement ; pour un déploiement commercial, utiliser le profil hybride sans Cross-Encoder).
 
 ## Règles Git
 - Aucun travail direct sur `main` : toute tâche passe par une branche dédiée et une **Pull Request relue** par au moins un autre membre.
