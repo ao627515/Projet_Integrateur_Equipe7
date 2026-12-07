@@ -14,6 +14,10 @@ from fastapi import FastAPI, HTTPException, Request
 
 from src.app.schemas import AskRequestDTO, AskResponseDTO, HealthResponseDTO
 from src.app.service import AssistantService
+from src.common.constants import (
+    DEFAULT_API_RATE_LIMIT_PER_MINUTE,
+    DEFAULT_API_RATE_LIMIT_WINDOW_S,
+)
 from src.generation.prompts import SYSTEM_PROMPT_VERSION
 
 logger = logging.getLogger(__name__)
@@ -22,7 +26,13 @@ logger = logging.getLogger(__name__)
 class _InMemoryRateLimiter:
     """Limiteur simple par fenêtre glissante en mémoire pour protéger POST /ask."""
 
-    def __init__(self, max_requests: int, window_seconds: float = 60.0) -> None:
+    def __init__(
+        self,
+        max_requests: int,
+        window_seconds: float = DEFAULT_API_RATE_LIMIT_WINDOW_S,
+    ) -> None:
+        if window_seconds <= 0:
+            raise ValueError("window_seconds doit être strictement positif.")
         self.max_requests = int(max_requests)
         self.window_seconds = float(window_seconds)
         self._hits: dict[str, deque[float]] = defaultdict(deque)
@@ -47,11 +57,18 @@ class _InMemoryRateLimiter:
 def _resolve_rate_limit(explicit: int | None) -> int:
     if explicit is not None:
         return int(explicit)
-    raw = os.environ.get("API_RATE_LIMIT_PER_MINUTE", "30").strip()
+    raw = os.environ.get(
+        "API_RATE_LIMIT_PER_MINUTE", str(DEFAULT_API_RATE_LIMIT_PER_MINUTE)
+    ).strip()
     try:
         return int(raw)
     except ValueError:
-        return 30
+        logger.warning(
+            "Valeur invalide pour API_RATE_LIMIT_PER_MINUTE (%r) : repli sur %d req/min.",
+            raw,
+            DEFAULT_API_RATE_LIMIT_PER_MINUTE,
+        )
+        return DEFAULT_API_RATE_LIMIT_PER_MINUTE
 
 
 def create_app(
@@ -59,7 +76,7 @@ def create_app(
     *,
     startup_loader: Callable[[], AssistantService] | None = None,
     rate_limit_max_requests: int | None = None,
-    rate_limit_window_seconds: float = 60.0,
+    rate_limit_window_seconds: float = DEFAULT_API_RATE_LIMIT_WINDOW_S,
 ) -> FastAPI:
     """Construit l'application FastAPI avec injection de service ou chargement lifespan."""
 

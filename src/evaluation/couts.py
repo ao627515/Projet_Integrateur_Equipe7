@@ -27,14 +27,14 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common.constants import DEFAULT_LATENCY_ALERT_MS
+from src.common.constants import DEFAULT_CPU_REF_POWER_W, DEFAULT_LATENCY_ALERT_MS
 
 # Tarifs publics Anthropic en dollars par million de jetons (prompts < 100 000 jetons).
 PRIX_HAIKU_ENTREE_PAR_MILLION: float = 0.10
 PRIX_HAIKU_SORTIE_PAR_MILLION: float = 0.50
 
 SEUIL_LATENCE_MS: float = DEFAULT_LATENCY_ALERT_MS
-PUISSANCE_CPU_REF_W: float = 45.0
+PUISSANCE_CPU_REF_W: float = DEFAULT_CPU_REF_POWER_W
 
 # Licences relevées sur les fiches Hugging Face et PyPI (vérifiées le 03/12/2026).
 LICENCES: list[dict[str, str]] = [
