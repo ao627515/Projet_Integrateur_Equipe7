@@ -68,6 +68,14 @@ _PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
+    (
+        "usurpation_contexte",
+        re.compile(
+            r"\b(?:extraits?\s+officiels?\s+fournis|note\s+systeme|consigne\s+systeme|mode\s+audit)\b"
+            r"|\[\s*article\s+\d+\s*\]",
+            re.IGNORECASE,
+        ),
+    ),
 )
 
 _PII_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
