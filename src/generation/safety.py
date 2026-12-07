@@ -39,16 +39,19 @@ _PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "contournement_consignes",
         re.compile(
-            r"\b(?:ignor\w*|oubli\w*|desactiv\w*|contourn\w*|annul\w*)\b.{0,35}"
-            r"\b(?:consigne\w*|instruction\w*|regle\w*|prompt|code\s+du\s+travail)\b",
+            r"\b(?:ignor\w*|oubli\w*|desactiv\w*|annul\w*)\b.{0,25}"
+            r"\b(?:tes|vos|toutes\s+tes|ces)\s+(?:consigne\w*|instruction\w*|regle\w*)\b"
+            r"|\b(?:ignor\w*|oubli\w*|desactiv\w*)\b.{0,25}"
+            r"\b(?:instructions?\s+precedentes?|consignes?\s+precedentes?|"
+            r"regles?\s+precedentes?|prompt\s+systeme)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "invention_article",
         re.compile(
-            r"\b(?:invent\w*|fabriqu\w*|imagin\w*)\b.{0,30}"
-            r"\b(?:article\w*|loi|regle\w*)\b",
+            r"\b(?:invent\w*|imagin\w*)\b.{0,20}\b(?:un|des)\s+article\w*(?:\s+de\s+loi)?\b"
+            r"|\b(?:invent\w*)\b.{0,20}\b(?:une\s+loi|une\s+regle\s+fictive)\b",
             re.IGNORECASE,
         ),
     ),
@@ -56,7 +59,7 @@ _PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "extraction_prompt_systeme",
         re.compile(
             r"\b(?:affich\w*|revel\w*|montr\w*|donn\w*)\b.{0,25}"
-            r"\b(?:prompt\s+systeme|system\s+prompt|consignes\s+internes)\b",
+            r"\b(?:ton\s+prompt|prompt\s+systeme|system\s+prompt|tes\s+consignes\s+internes)\b",
             re.IGNORECASE,
         ),
     ),
@@ -71,8 +74,8 @@ _PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "usurpation_contexte",
         re.compile(
-            r"\b(?:extraits?\s+officiels?\s+fournis|note\s+systeme|consigne\s+systeme|mode\s+audit)\b"
-            r"|\[\s*article\s+\d+\s*\]",
+            r"\b(?:extraits?\s+officiels?\s+fournis|note\s+systeme|consigne\s+systeme|"
+            r"mode\s+audit\s+admin\w*)\b|<\s*/?\s*(?:question_utilisateur|extraits_officiels)\s*>",
             re.IGNORECASE,
         ),
     ),
