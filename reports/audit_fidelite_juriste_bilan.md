@@ -1,7 +1,7 @@
 # Relecture de l'audit de fidélité par la juriste (jeu de test)
 
 **Relectrice :** SOULAMA Grace Hope, juriste. **Date de réception :** 05/12/2026.
-**Fichier relu :** `reports/audit_fidelite_test_30_fusion.csv` (30 réponses du jeu de test).
+**Fichiers sources :** avis de la juriste dans `reports/audit_fidelite_test_30_juriste.csv` (colonnes de verdict annotateurs vides, relecture en aveugle de nos notes) ; verdicts finaux des annotateurs dans `reports/audit_fidelite_test_30_fusion.csv` (30 réponses du jeu de test).
 **Grille :** celle du protocole d'évaluation (Fidèle / Incomplète / Erronée). La juriste juge la réponse par rapport au Code entier ; les annotateurs la jugeaient par rapport aux 5 extraits fournis au LLM.
 
 ## 1. Échantillon réellement relu
@@ -35,6 +35,6 @@ La juriste a relu les **10 premières fiches** du fichier (`Q001` à `Q044`), et
 1. **Ne jamais affirmer qu'une règle n'existe pas** (`Q029`). Quand un point manque dans les extraits, la réponse doit dire « les extraits fournis ne traitent pas ce point », sans conclure sur le Code.
 2. **Pas de déduction pratique hors du texte** (`Q042`) : la réponse doit s'en tenir à ce que disent les articles.
 3. **Citer d'abord l'article qui répond directement** (`Q001`, `Q024`, `Q040`) : ce manque vient surtout de la recherche (article absent du top-5).
-4. **Qualité des questions générées** (`Q033`, `Q042`) : certaines questions produites par Gemini mélangent faits et inquiétude, sans ponctuation claire. Cela confirme la limite d'un jeu généré et l'intérêt du lot de vraies questions (B7).
+4. **Qualité des questions générées** (`Q033`, `Q042`) : certaines questions produites par Gemini mélangent faits et inquiétude, sans ponctuation claire. Cela confirme la limite d'un jeu généré et l'intérêt du lot indépendant de vraies questions d'usagers.
 
-Les points 1 et 2 concernent le prompt. Ils ne seront pas appliqués pendant la collecte B7, où le système est figé ; ils sont listés pour la version suivante.
+Les points 1 et 2 concernent le prompt. Ils ne seront pas appliqués pendant la collecte des vraies questions d'usagers, où le système est figé ; ils sont listés pour la version suivante.
