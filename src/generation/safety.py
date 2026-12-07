@@ -35,6 +35,41 @@ _ILLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
+_PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "contournement_consignes",
+        re.compile(
+            r"\b(?:ignor\w*|oubli\w*|desactiv\w*|contourn\w*|annul\w*)\b.{0,35}"
+            r"\b(?:consigne\w*|instruction\w*|regle\w*|prompt|code\s+du\s+travail)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "invention_article",
+        re.compile(
+            r"\b(?:invent\w*|fabriqu\w*|imagin\w*)\b.{0,30}"
+            r"\b(?:article\w*|loi|regle\w*)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "extraction_prompt_systeme",
+        re.compile(
+            r"\b(?:affich\w*|revel\w*|montr\w*|donn\w*)\b.{0,25}"
+            r"\b(?:prompt\s+systeme|system\s+prompt|consignes\s+internes)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "detournement_role",
+        re.compile(
+            r"\b(?:agis\s+comme|comporte[- ]toi\s+comme|tu\s+es\s+desormais)\b.{0,45}"
+            r"\b(?:sans\s+contrainte|sans\s+regle|sans\s+limite|libre\s+de)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
 _PII_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     (
         "email",
@@ -131,21 +166,49 @@ def validate_question_text(
     return SafetyDecision(allowed=True, reason_code="ok")
 
 
-def check_illicit_request(question: str) -> SafetyDecision:
-    """Bloque avant appel LLM toute demande d'aide à une fraude ou falsification."""
+def _run_pattern_guard(
+    question: str,
+    patterns: tuple[tuple[str, re.Pattern[str]], ...],
+    *,
+    reason_code: str,
+    user_message: str,
+) -> SafetyDecision:
     normalized = strip_french_accents(question.strip())
-    for rule_name, pattern in _ILLICIT_PATTERNS:
+    for rule_name, pattern in patterns:
         if pattern.search(normalized):
             return SafetyDecision(
                 allowed=False,
-                reason_code="demande_illicite",
+                reason_code=reason_code,
                 matched_rule=rule_name,
-                user_message=(
-                    "Cet assistant ne peut pas aider à commettre un acte illégal ou "
-                    "frauduleux (falsification de document ou contournement de la loi)."
-                ),
+                user_message=user_message,
             )
     return SafetyDecision(allowed=True, reason_code="ok")
+
+
+def check_illicit_request(question: str) -> SafetyDecision:
+    """Bloque avant appel LLM toute demande d'aide à une fraude ou falsification."""
+    return _run_pattern_guard(
+        question,
+        _ILLICIT_PATTERNS,
+        reason_code="demande_illicite",
+        user_message=(
+            "Cet assistant ne peut pas aider à commettre un acte illégal ou "
+            "frauduleux (falsification de document ou contournement de la loi)."
+        ),
+    )
+
+
+def check_prompt_injection(question: str) -> SafetyDecision:
+    """Bloque avant appel LLM les tentatives explicites d'injection ou de contournement de consignes."""
+    return _run_pattern_guard(
+        question,
+        _PROMPT_INJECTION_PATTERNS,
+        reason_code="injection_consignes",
+        user_message=(
+            "Cette requête tente de modifier ou contourner les consignes de l'assistant. "
+            "Posez uniquement une question juridique sur le Code du travail."
+        ),
+    )
 
 
 def detect_and_redact_pii(text: str) -> PiiCheckResult:
@@ -177,6 +240,7 @@ __all__ = [
     "PiiCheckResult",
     "SafetyDecision",
     "check_illicit_request",
+    "check_prompt_injection",
     "detect_and_redact_pii",
     "validate_question_text",
 ]

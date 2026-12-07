@@ -19,6 +19,7 @@ from src.generation.safety import (
     PiiCheckResult,
     SafetyDecision,
     check_illicit_request,
+    check_prompt_injection,
     detect_and_redact_pii,
     validate_question_text,
 )
@@ -63,6 +64,7 @@ __all__ = [
     "SafetyDecision",
     "build_verification_user_prompt",
     "check_illicit_request",
+    "check_prompt_injection",
     "configure_llm_file_logging",
     "detect_and_redact_pii",
     "has_provider_api_key",

@@ -44,7 +44,7 @@ Les étapes suivantes (calcul de paramètres sur le jeu d'entraînement ou de va
 
 ## 4. Cadre légal et liste de contrôle de conformité
 
-Le texte de loi est un document officiel public burkinabè librement réutilisable (y compris pour un usage commercial). Pour la protection des données personnelles, le cadre burkinabè inclut la Convention de Malabo, la loi n° 001-2021/AN, la loi révisée adoptée le **3 août 2026** et la loi organique **n° 038-2026/ALP** créant l'**ARCOD** (en remplacement de la CIL et du CSC).
+Le texte de loi est un document officiel public burkinabè librement réutilisable (y compris pour un usage commercial). Pour la protection des données personnelles, le cadre burkinabè inclut la Convention de Malabo, la **loi n° 037-2026/ALP** du **3 août 2026** (décret `n° 2026-1034/PF`) et la **loi organique n° 038-2026/ALP** (décret `n° 2026-1035/PF`) créant l'**ARCOD** (en remplacement de la CIL et du CSC).
 
 | Critère de conformité | Exigence produit |
 | :--- | :--- |

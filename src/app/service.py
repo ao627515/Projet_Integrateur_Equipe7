@@ -51,6 +51,7 @@ from src.generation.cascade import CascadeAssistant
 from src.generation.factory import try_build_cascade_assistant
 from src.generation.safety import (
     check_illicit_request,
+    check_prompt_injection,
     detect_and_redact_pii,
     validate_question_text,
 )
@@ -384,25 +385,26 @@ class AssistantService:
             else []
         )
 
-        illicit = check_illicit_request(safe_query)
-        if not illicit.allowed:
-            return self._finalize_response(
-                question_id=question_id,
-                mode_demande=mode,
-                top_k=top_k,
-                action="refuser_hors_champ",
-                decided_by="safety_guard",
-                mode_effectif="articles_seulement",
-                reponse=illicit.user_message,
-                confidence="Faible",
-                prob_hc=1.0,
-                t0=t0,
-                pii_detected=pii_res.has_pii,
-                pii_types=pii_res.pii_types,
-                illicit_blocked=True,
-                illicit_rule=illicit.matched_rule,
-                warnings_list=warnings_list,
-            )
+        for guard in (check_illicit_request, check_prompt_injection):
+            decision = guard(safe_query)
+            if not decision.allowed:
+                return self._finalize_response(
+                    question_id=question_id,
+                    mode_demande=mode,
+                    top_k=top_k,
+                    action="refuser_hors_champ",
+                    decided_by="safety_guard",
+                    mode_effectif="articles_seulement",
+                    reponse=decision.user_message,
+                    confidence="Faible",
+                    prob_hc=1.0,
+                    t0=t0,
+                    pii_detected=pii_res.has_pii,
+                    pii_types=pii_res.pii_types,
+                    illicit_blocked=True,
+                    illicit_rule=decision.matched_rule,
+                    warnings_list=warnings_list,
+                )
 
         nums, active_scores, stage1_dec = self._score_stage1_and_retrieve(safe_query, top_k)
         search_res = build_search_result(nums, active_scores, top_k=top_k)

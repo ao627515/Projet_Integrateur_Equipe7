@@ -99,7 +99,7 @@ L'inspection ouverte dans `01_exploration.ipynb` a d'abord détecté **61 articl
 
 ## 8. Conformité juridique et protection des données
 
-La **loi n° 013-2026/ALP** est un texte officiel public librement réutilisable. Pour les données personnelles, la loi révisée adoptée le **3 août 2026** et la loi organique **n° 038-2026/ALP** créent l'**ARCOD** (remplaçant la CIL et le CSC). Nos jeux ne contiennent aucune donnée personnelle, aucune requête utilisateur n'est conservée, et l'interface prévient l'utilisateur de ne saisir aucun nom ni numéro lors d'un appel à une API distante (avec mode dégradé 100 % local sans LLM).
+La **loi n° 013-2026/ALP** est un texte officiel public librement réutilisable. Pour les données personnelles, la **loi n° 037-2026/ALP** du **3 août 2026** (décret `n° 2026-1034/PF`) et la **loi organique n° 038-2026/ALP** créent l'**ARCOD** (remplaçant la CIL et le CSC). Nos jeux ne contiennent aucune donnée personnelle, aucune requête utilisateur n'est conservée, et l'interface prévient l'utilisateur de ne saisir aucun nom ni numéro lors d'un appel à une API distante (avec mode dégradé 100 % local sans LLM).
 
 | Contrôle de conformité | Statut | Justification appliquée au produit |
 | :--- | :---: | :--- |

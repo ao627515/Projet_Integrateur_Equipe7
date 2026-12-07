@@ -84,5 +84,16 @@
     "jetons_sortie_moyens_par_appel": 1281.0,
     "cout_observe_dollars": 0.1391,
     "cout_pour_100_questions_dollars": 0.0736
+  },
+  "estimation_energie_locale": {
+    "puissance_reference_w": 45.0,
+    "indexation_unique_wh": 9.78,
+    "hybride_sans_cross_encoder_mwh_par_question": 8.0,
+    "hybride_sans_cross_encoder_wh_pour_100_questions": 0.8,
+    "chaine_complete_recherche_mwh_par_question": 174.0,
+    "chaine_complete_recherche_wh_pour_100_questions": 17.4,
+    "ratio_chaine_vs_hybride": 21.8,
+    "energie_serveur_llm_wh": null,
+    "note_serveur_llm": "Non mesurable localement pour un modèle hébergé à distance ; les estimations ci-dessus couvrent uniquement l'exécution locale (indexation unique et recherche CPU)."
   }
 }
