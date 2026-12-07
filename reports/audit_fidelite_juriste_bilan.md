@@ -1,7 +1,7 @@
 # Relecture de l'audit de fidélité par la juriste (jeu de test)
 
 **Relectrice :** SOULAMA Grace Hope, juriste. **Date de réception :** 05/12/2026.
-**Fichier relu :** `reports/audit_fidelite_test_30_juriste.csv` (30 réponses du jeu de test).
+**Fichiers sources :** avis de la juriste dans `reports/audit_fidelite_test_30_juriste.csv` (colonnes de verdict annotateurs vides, relecture en aveugle de nos notes) ; verdicts finaux des annotateurs dans `reports/audit_fidelite_test_30_fusion.csv` (30 réponses du jeu de test).
 **Grille :** celle du protocole d'évaluation (Fidèle / Incomplète / Erronée). La juriste juge la réponse par rapport au Code entier ; les annotateurs la jugeaient par rapport aux 5 extraits fournis au LLM.
 
 ## 1. Échantillon réellement relu
