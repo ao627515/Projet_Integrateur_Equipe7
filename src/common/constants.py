@@ -52,3 +52,13 @@ DEFAULT_FINETUNE_MAX_DURATION_S: int = 10_800
 
 MIN_QUESTION_LENGTH: int = 5
 MAX_QUESTION_LENGTH: int = 2000
+
+# Hypothèse de référence pour un ordinateur portable ordinaire :
+# cette puissance n'a pas été mesurée sur la machine utilisée pour les tests.
+DEFAULT_CPU_REF_POWER_W: float = 45.0
+NOTE_PUISSANCE_REFERENCE: str = (
+    "Hypothèse de 45 W pour un ordinateur portable ordinaire, "
+    "non mesurée sur la machine utilisée pour les tests."
+)
+DEFAULT_API_RATE_LIMIT_PER_MINUTE: int = 30
+DEFAULT_API_RATE_LIMIT_WINDOW_S: float = 60.0

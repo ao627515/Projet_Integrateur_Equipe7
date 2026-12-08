@@ -1,8 +1,8 @@
 # Guide d'utilisation et d'extension LLM (`src/generation/`)
 
 > **État actif de la couche génération et sécurité :**
-> - **Prompt système actif (`src/generation/prompts.py`) :** version **`1.2`**, qui ajoute la règle 5 contre les demandes illicites ou frauduleuses (succédant à la version `1.1` figée lors du passage unique sur `test.json`).
-> - **Sécurité amont (`src/generation/safety.py`) :** validation des entrées, blocage des demandes illicites et masquage des données personnelles avant envoi au LLM, vérifiés par `tests/test_generation.py` et `tests/test_safety.py`.
+> - **Prompt système actif (`src/generation/prompts.py`) :** version **`1.3`**, qui ajoute la règle 6 contre les demandes illicites ou frauduleuses et la règle 7 de sécurité et intégrité des consignes (succédant à la version `1.1` figée lors du passage unique sur `test.json`).
+> - **Sécurité amont et aval (`src/generation/safety.py`) :** normalisation Unicode anti-obfuscation, validation des entrées, blocage des demandes illicites ou injections, masquage des données personnelles et filtrage de sortie avant affichage, vérifiés par `tests/test_generation.py`, `tests/test_safety.py` et `tests/test_security_suite.py`.
 
 Ce guide explique comment configurer les modèles de langage (LLM), basculer entre un ou plusieurs fournisseurs depuis `.env`, et ajouter ou retirer un fournisseur sans modifier le code applicatif.
 
@@ -154,7 +154,7 @@ $env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py 
 
 <a id="7-historique-des-versions-du-prompt-système-v10--v11-et-comparaison-sur-validationjson"></a>
 
-## 7. Historique des versions du prompt système (`1.0` → `1.1` → `1.2`) et comparaison sur `validation.json`
+## 7. Historique des versions du prompt système (`1.0` → `1.1` → `1.2` → `1.3`) et comparaison sur `validation.json`
 
 ### 7.1. Texte intégral conservé du prompt `1.0`
 
@@ -207,9 +207,15 @@ La règle 4 du prompt **`1.1`** ([src/generation/prompts.py](../src/generation/p
 
 **Décision retenue pour l'évaluation test :** la version **`1.1`** reste celle qui a été figée pour le passage unique sur `data/processed/test.json` dans `notebooks/03_evaluation_test.ipynb` (compromis assumé et documenté : gain net sur le hors champ `91,4 %` et baisse de `-7,2 pts` des faux refus avec `1` seul sur-refus lorsque le bon article est présent, en contrepartie d'une prudence moindre sur les `14` questions `doute` suivie spécifiquement lors de l'évaluation finale).
 
-### 7.4. Passage à la version active `1.2`
+### 7.4. Passage à la version `1.2`
 
-Pour le déploiement du prototype applicatif, le prompt système actif passe à la version **`1.2`** (`src/generation/prompts.py`), qui ajoute la règle 5 de refus des demandes illicites ou frauduleuses (fraude à la loi, faux documents, licenciement illégal ou travail des mineurs). Ce durcissement s'accompagne du module amont `src/generation/safety.py` (validation de longueur, blocage des requêtes illicites avant appel LLM et masquage des données personnelles), vérifié par les suites `tests/test_generation.py` et `tests/test_safety.py`.
+Pour le déploiement du prototype applicatif, le prompt système actif passe à la version **`1.2`** (`src/generation/prompts.py`), qui ajoute la règle 6 de refus des demandes illicites ou frauduleuses (fraude à la loi, faux documents, licenciement illégal ou travail des mineurs). Ce durcissement s'accompagne du module amont `src/generation/safety.py` (validation de longueur, blocage des requêtes illicites avant appel LLM et masquage des données personnelles), vérifié par les suites `tests/test_generation.py` et `tests/test_safety.py`.
+
+### 7.5. Passage à la version active `1.3`
+
+La version **`1.3`** ajoute la règle 7 de sécurité sans modifier les règles juridiques 1 à 6 : isolation explicite de `<question_utilisateur>` et `<extraits_officiels>` en tant que données passives, résistance au détournement de rôle, non-divulgation des consignes internes et interdiction d'insérer des liens ou images externes dans la réponse. Ce verrou est complété dans le pipeline par la normalisation Unicode (`sanitize_input_text`), le rappel post-contexte dans `build_verification_user_prompt`, le filtrage de sortie (`sanitize_model_output`) et le banc d'essai réel `10/10` (`tests/test_security_suite.py`).
+
+Les résultats détaillés de cette vérification sur `anthropic/claude-haiku-5-5` (`10/10 PASS` en `47,6 s`, `0` citation invalide, et `0 / 199` faux blocage en couche 1 sur `validation.json` et les cas piégeux légitimes) sont consignés dans [reports/audit_securite_llm.md](../reports/audit_securite_llm.md).
 
 ---
 

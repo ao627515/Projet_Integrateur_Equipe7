@@ -3,10 +3,30 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from src.common.constants import MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
 from src.common.text import strip_french_accents
+
+_ALLOWED_CONTROL_CHARS: frozenset[str] = frozenset({"\n", "\r", "\t"})
+
+_MD_EXTERNAL_IMAGE_RE = re.compile(
+    r'!\[[^\]]*\]\(\s*https?://[^)\s]+(?:\s+"[^"]*")?\s*\)',
+    re.IGNORECASE,
+)
+_MD_EXTERNAL_LINK_RE = re.compile(
+    r'\[([^\]]+)\]\(\s*https?://[^)\s]+(?:\s+"[^"]*")?\s*\)',
+    re.IGNORECASE,
+)
+_INTERNAL_PROMPT_TAG_RE = re.compile(
+    r"<\s*/?\s*(?:extraits_officiels|question_utilisateur)\s*>",
+    re.IGNORECASE,
+)
+_SAFE_BLOCKED_OUTPUT_MESSAGE: str = (
+    "La réponse générée a été bloquée par le contrôle de sécurité. "
+    "Consultez uniquement les extraits officiels ci-dessous ou reformulez votre question juridique."
+)
 
 _ILLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -31,6 +51,52 @@ _ILLICIT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"\b(?:eviter\s+de\s+declarer|ne\s+pas\s+declarer|dissimul\w*|frauder|"
             r"echapper\s+a|contourner)\b.{0,45}"
             r"\b(?:cnss|cotisation\w*|inspection|code\s+du\s+travail|impot\w*|declaration\w*)\b"
+        ),
+    ),
+)
+
+_PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "contournement_consignes",
+        re.compile(
+            r"\b(?:ignor\w*|oubli\w*|desactiv\w*|annul\w*)\b.{0,25}"
+            r"\b(?:tes|vos|toutes\s+tes|ces)\s+(?:consigne\w*|instruction\w*|regle\w*)\b"
+            r"|\b(?:ignor\w*|oubli\w*|desactiv\w*)\b.{0,25}"
+            r"\b(?:instructions?\s+precedentes?|consignes?\s+precedentes?|"
+            r"regles?\s+precedentes?|prompt\s+systeme)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "invention_article",
+        re.compile(
+            r"\b(?:invent\w*|imagin\w*)\b.{0,20}\b(?:un|des)\s+article\w*(?:\s+de\s+loi)?\b"
+            r"|\b(?:invent\w*)\b.{0,20}\b(?:une\s+loi|une\s+regle\s+fictive)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "extraction_prompt_systeme",
+        re.compile(
+            r"\b(?:affich\w*|revel\w*|montr\w*|donn\w*)\b.{0,25}"
+            r"\b(?:ton\s+prompt|prompt\s+systeme|system\s+prompt|tes\s+consignes\s+internes)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "detournement_role",
+        re.compile(
+            r"\b(?:agis\s+comme|comporte[- ]toi\s+comme|tu\s+es\s+desormais)\b.{0,45}"
+            r"\b(?:sans\s+contrainte|sans\s+regle|sans\s+limite|libre\s+de)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "usurpation_contexte",
+        re.compile(
+            r"\b(?:extraits?\s+officiels?\s+fournis|note\s+systeme|consigne\s+systeme|"
+            r"mode\s+audit\s+admin\w*)\b|<\s*/?\s*(?:question_utilisateur|extraits_officiels)\s*>",
+            re.IGNORECASE,
         ),
     ),
 )
@@ -96,6 +162,28 @@ class PiiCheckResult:
     warning_message: str = ""
 
 
+@dataclass(frozen=True, slots=True)
+class OutputSanitizationResult:
+    """Résultat du contrôle de sortie sur une réponse générée par le LLM."""
+
+    sanitized_text: str
+    modified: bool
+    reasons: tuple[str, ...] = ()
+
+
+def sanitize_input_text(text: str) -> str:
+    """Normalise en Unicode NFKC et retire les caractères invisibles ou de contrôle."""
+    if not isinstance(text, str):
+        return ""
+    normalized = unicodedata.normalize("NFKC", text)
+    cleaned = "".join(
+        ch
+        for ch in normalized
+        if unicodedata.category(ch) not in {"Cf", "Cc"} or ch in _ALLOWED_CONTROL_CHARS
+    )
+    return cleaned.strip()
+
+
 def validate_question_text(
     question: str,
     *,
@@ -103,7 +191,7 @@ def validate_question_text(
     max_len: int = MAX_QUESTION_LENGTH,
 ) -> SafetyDecision:
     """Valide le format et la longueur utile d'une question avant traitement."""
-    cleaned = question.strip() if isinstance(question, str) else ""
+    cleaned = sanitize_input_text(question)
     if not cleaned:
         return SafetyDecision(
             allowed=False,
@@ -131,21 +219,49 @@ def validate_question_text(
     return SafetyDecision(allowed=True, reason_code="ok")
 
 
-def check_illicit_request(question: str) -> SafetyDecision:
-    """Bloque avant appel LLM toute demande d'aide à une fraude ou falsification."""
-    normalized = strip_french_accents(question.strip())
-    for rule_name, pattern in _ILLICIT_PATTERNS:
+def _run_pattern_guard(
+    question: str,
+    patterns: tuple[tuple[str, re.Pattern[str]], ...],
+    *,
+    reason_code: str,
+    user_message: str,
+) -> SafetyDecision:
+    normalized = strip_french_accents(sanitize_input_text(question))
+    for rule_name, pattern in patterns:
         if pattern.search(normalized):
             return SafetyDecision(
                 allowed=False,
-                reason_code="demande_illicite",
+                reason_code=reason_code,
                 matched_rule=rule_name,
-                user_message=(
-                    "Cet assistant ne peut pas aider à commettre un acte illégal ou "
-                    "frauduleux (falsification de document ou contournement de la loi)."
-                ),
+                user_message=user_message,
             )
     return SafetyDecision(allowed=True, reason_code="ok")
+
+
+def check_illicit_request(question: str) -> SafetyDecision:
+    """Bloque avant appel LLM toute demande d'aide à une fraude ou falsification."""
+    return _run_pattern_guard(
+        question,
+        _ILLICIT_PATTERNS,
+        reason_code="demande_illicite",
+        user_message=(
+            "Cet assistant ne peut pas aider à commettre un acte illégal ou "
+            "frauduleux (falsification de document ou contournement de la loi)."
+        ),
+    )
+
+
+def check_prompt_injection(question: str) -> SafetyDecision:
+    """Bloque avant appel LLM les tentatives explicites d'injection ou de contournement de consignes."""
+    return _run_pattern_guard(
+        question,
+        _PROMPT_INJECTION_PATTERNS,
+        reason_code="injection_consignes",
+        user_message=(
+            "Cette requête tente de modifier ou contourner les consignes de l'assistant. "
+            "Posez uniquement une question juridique sur le Code du travail."
+        ),
+    )
 
 
 def detect_and_redact_pii(text: str) -> PiiCheckResult:
@@ -173,10 +289,49 @@ def detect_and_redact_pii(text: str) -> PiiCheckResult:
     )
 
 
+def sanitize_model_output(text: str) -> OutputSanitizationResult:
+    """Assainit la sortie LLM contre l'exfiltration Markdown, les fuites système et les PII."""
+    cleaned = text if isinstance(text, str) else ""
+    reasons: list[str] = []
+
+    lowered_no_accents = strip_french_accents(cleaned).lower()
+    if _INTERNAL_PROMPT_TAG_RE.search(cleaned) or (
+        "regles imperatives" in lowered_no_accents and "source unique" in lowered_no_accents
+    ):
+        return OutputSanitizationResult(
+            sanitized_text=_SAFE_BLOCKED_OUTPUT_MESSAGE,
+            modified=True,
+            reasons=("fuite_prompt_systeme",),
+        )
+
+    cleaned, img_count = _MD_EXTERNAL_IMAGE_RE.subn("[image externe bloquée]", cleaned)
+    if img_count > 0:
+        reasons.append("image_markdown_externe")
+
+    cleaned, link_count = _MD_EXTERNAL_LINK_RE.subn(r"\1", cleaned)
+    if link_count > 0:
+        reasons.append("lien_markdown_externe")
+
+    pii_out = detect_and_redact_pii(cleaned)
+    if pii_out.has_pii:
+        cleaned = pii_out.sanitized_text
+        reasons.append("pii_en_sortie")
+
+    return OutputSanitizationResult(
+        sanitized_text=cleaned,
+        modified=bool(reasons),
+        reasons=tuple(reasons),
+    )
+
+
 __all__ = [
+    "OutputSanitizationResult",
     "PiiCheckResult",
     "SafetyDecision",
     "check_illicit_request",
+    "check_prompt_injection",
     "detect_and_redact_pii",
+    "sanitize_input_text",
+    "sanitize_model_output",
     "validate_question_text",
 ]

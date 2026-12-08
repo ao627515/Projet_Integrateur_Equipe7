@@ -14,6 +14,7 @@ import numpy as np
 
 from src.app.config import FeatureSchema
 from src.common.io import atomic_write_text
+from src.common.paths import DEFAULT_STAGE1_MODEL_PATH
 from src.retrieval.refusal_benchmark import _distribution_stats, decide_prob_action
 from src.retrieval.selected_pipeline import (
     Stage1RefusalDecision,
@@ -286,10 +287,47 @@ def load_model_card(path: Path) -> dict[str, Any]:
     return dict(json.loads(src.read_text(encoding="utf-8")))
 
 
+def explain_stage1_model(model_path: Path = DEFAULT_STAGE1_MODEL_PATH) -> dict[str, Any]:
+    """Expose les poids standardisés de Stage1RefusalFilter pour l'analyse d'explicabilité."""
+    scorer = JsonStage1Scorer.load(Path(model_path))
+    names = FEATURE_NAMES_BY_SCHEMA[scorer.feature_schema]
+    abs_coefs = [abs(float(c)) for c in scorer.coef]
+    total_abs = sum(abs_coefs)
+
+    signals = []
+    for name, coef_val, abs_val in zip(names, scorer.coef, abs_coefs):
+        c = float(coef_val)
+        signals.append(
+            {
+                "name": name,
+                "coef": round(c, 4),
+                "abs_coef": round(abs_val, 4),
+                "part_poids_pct": round(100.0 * abs_val / total_abs, 1) if total_abs > 0 else 0.0,
+                "effet_sur_prob_hors_champ": "diminue_refus" if c < 0 else "augmente_refus",
+            }
+        )
+    signals.sort(key=lambda item: item["abs_coef"], reverse=True)
+    return {
+        "profile_name": scorer.profile_name,
+        "feature_schema": scorer.feature_schema,
+        "intercept": round(float(scorer.intercept), 4),
+        "tau_doute": round(float(scorer.tau_doute), 4),
+        "tau_refus": round(float(scorer.tau_refus), 4),
+        "max_false_refusal_rate": float(scorer.max_false_refusal_rate),
+        "signals": signals,
+        "note_colinearite": (
+            "Les signaux issus du Cross-Encoder (c_lm5, c_l1, c_l1_minus_l2) et des scores "
+            "denses (d_s1, d_z1) sont corrélés : leurs poids individuels se partagent un signal "
+            "partiellement redondant."
+        ),
+    }
+
+
 __all__ = [
     "ArticlesIndexArtifact",
     "FEATURE_NAMES_BY_SCHEMA",
     "JsonStage1Scorer",
+    "explain_stage1_model",
     "extract_profile_stage1_features",
     "load_articles_index",
     "load_model_card",

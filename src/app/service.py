@@ -51,7 +51,10 @@ from src.generation.cascade import CascadeAssistant
 from src.generation.factory import try_build_cascade_assistant
 from src.generation.safety import (
     check_illicit_request,
+    check_prompt_injection,
     detect_and_redact_pii,
+    sanitize_input_text,
+    sanitize_model_output,
     validate_question_text,
 )
 from src.generation.schemas import ActionType, GenerationRequestDTO
@@ -375,7 +378,8 @@ class AssistantService:
             )
             raise ValueError(validation.user_message)
 
-        pii_res = detect_and_redact_pii(question.strip())
+        cleaned_question = sanitize_input_text(question)
+        pii_res = detect_and_redact_pii(cleaned_question)
         safe_query = pii_res.sanitized_text
         question_id = f"Q_{hashlib.sha256(safe_query.encode('utf-8')).hexdigest()[:10].upper()}"
         warnings_list: list[str] = (
@@ -384,25 +388,26 @@ class AssistantService:
             else []
         )
 
-        illicit = check_illicit_request(safe_query)
-        if not illicit.allowed:
-            return self._finalize_response(
-                question_id=question_id,
-                mode_demande=mode,
-                top_k=top_k,
-                action="refuser_hors_champ",
-                decided_by="safety_guard",
-                mode_effectif="articles_seulement",
-                reponse=illicit.user_message,
-                confidence="Faible",
-                prob_hc=1.0,
-                t0=t0,
-                pii_detected=pii_res.has_pii,
-                pii_types=pii_res.pii_types,
-                illicit_blocked=True,
-                illicit_rule=illicit.matched_rule,
-                warnings_list=warnings_list,
-            )
+        for guard in (check_illicit_request, check_prompt_injection):
+            decision = guard(safe_query)
+            if not decision.allowed:
+                return self._finalize_response(
+                    question_id=question_id,
+                    mode_demande=mode,
+                    top_k=top_k,
+                    action="refuser_hors_champ",
+                    decided_by="safety_guard",
+                    mode_effectif="articles_seulement",
+                    reponse=decision.user_message,
+                    confidence="Faible",
+                    prob_hc=1.0,
+                    t0=t0,
+                    pii_detected=pii_res.has_pii,
+                    pii_types=pii_res.pii_types,
+                    illicit_blocked=True,
+                    illicit_rule=decision.matched_rule,
+                    warnings_list=warnings_list,
+                )
 
         nums, active_scores, stage1_dec = self._score_stage1_and_retrieve(safe_query, top_k)
         search_res = build_search_result(nums, active_scores, top_k=top_k)
@@ -537,14 +542,21 @@ class AssistantService:
             )
 
         verif = cascade_dec.verification
+        out_check = sanitize_model_output(verif.reponse)
+        final_action = cascade_dec.final_action
+        if "fuite_prompt_systeme" in out_check.reasons:
+            final_action = "refuser_hors_champ"
+        if out_check.modified:
+            warnings_list.append("Sortie filtrée par mesure de sécurité.")
+
         return self._finalize_response(
             question_id=question_id,
             mode_demande=mode,
             top_k=top_k,
-            action=cascade_dec.final_action,
+            action=final_action,
             decided_by="stage2_llm",
             mode_effectif="complet",
-            reponse=verif.reponse,
+            reponse=out_check.sanitized_text,
             confidence=confidence,
             prob_hc=stage1_dec.prob_hors_champ,
             t0=t0,

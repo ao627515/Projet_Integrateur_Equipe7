@@ -4,7 +4,7 @@ Ce document décrit les règles de suivi en production de l'assistant documentai
 
 ## 1. Télémétrie sans données personnelles (`logs/app.jsonl`)
 
-Chaque appel traité par `AssistantService` (API ou interface) écrit une ligne JSONL complète dans `logs/app.jsonl` via `JsonlAppInteractionLogger`, sans jamais stocker le texte brut de la question ni aucune donnée identifiante (conformité ARCOD 2026) :
+Chaque appel traité par `AssistantService` (API ou interface) écrit une ligne JSONL complète dans `logs/app.jsonl` via `JsonlAppInteractionLogger`, sans jamais stocker le texte brut de la question ni aucune donnée identifiante (conformité loi n° 037-2026/ALP et ARCOD) :
 
 - **Contexte d'exécution** : `timestamp_utc`, `question_id` (haché après masquage PII), `profile_name`, `prompt_version`, `git_commit` ;
 - **Paramètres de requête et de configuration active** : `mode_demande`, `top_k`, `retrieval_mode`, `embedding_model`, `use_reranker`, `reranker_model`, `bm25_weight`, `dense_weight`, `feature_schema`, `tau_doute`, `tau_refus`, `stage1_max_false_refusal_rate` ;

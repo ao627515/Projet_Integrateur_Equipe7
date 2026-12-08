@@ -31,7 +31,7 @@ Projet_Integrateur_Equipe7/
 ├── models/                   # Artefacts auto-générés sans pickle (.npz, stage1_refusal.json, fiche_modele.json)
 ├── reports/                  # Figures, graphiques et tableaux de résultats
 ├── docs/                     # Contrats techniques, protocole d'évaluation, guide LLM et surveillance modèle
-└── tests/                    # Tests automatisés (123 tests hors ligne + 2 tests LLM opt-in, 125 au total)
+└── tests/                    # Tests automatisés (141 tests hors ligne/API + 4 tests LLM opt-in, 145 au total)
 ```
 
 ## Documentation clé
@@ -190,15 +190,21 @@ uv run python scripts/export_rapport_docx.py --entree reports/rapport_evaluation
 ### 5. Tests automatisés (`tests/`)
 
 ```bash
-# Exécution complète (123 tests hors ligne, 2 tests LLM réels ignorés par défaut) :
+# Exécution complète (141 tests réussis, dont 5 API ; 4 tests LLM réels ignorés par défaut) :
 uv run python -m unittest discover -s tests -v
 ```
 
 Pour exécuter les tests d'intégration LLM réels avec les clés de `.env` (PowerShell) :
 
 ```powershell
-$env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py tests/test_safety.py -v
+$env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py tests/test_safety.py tests/test_security_suite.py -v
 ```
+
+## Licence
+
+- **Code du dépôt :** licence **MIT** (voir [LICENSE](LICENSE)).
+- **Modèles pré-entraînés :** `intfloat/multilingual-e5-large` (`MIT`) et `jinaai/jina-reranker-v2-base-multilingual` (`CC-BY-NC-4.0`, usage non commercial uniquement ; pour un déploiement commercial, utiliser le profil hybride sans Cross-Encoder).
+- **Bibliothèques :** `rank-bm25` pour BM25 et `RapidOCR` pour l'OCR (`Apache-2.0` toutes les deux).
 
 ## Règles Git
 - Aucun travail direct sur `main` : toute tâche passe par une branche dédiée et une **Pull Request relue** par au moins un autre membre.

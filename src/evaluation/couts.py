@@ -27,13 +27,18 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common.constants import DEFAULT_LATENCY_ALERT_MS
+from src.common.constants import (
+    DEFAULT_CPU_REF_POWER_W,
+    DEFAULT_LATENCY_ALERT_MS,
+    NOTE_PUISSANCE_REFERENCE,
+)
 
 # Tarifs publics Anthropic en dollars par million de jetons (prompts < 100 000 jetons).
 PRIX_HAIKU_ENTREE_PAR_MILLION: float = 0.10
 PRIX_HAIKU_SORTIE_PAR_MILLION: float = 0.50
 
 SEUIL_LATENCE_MS: float = DEFAULT_LATENCY_ALERT_MS
+PUISSANCE_CPU_REF_W: float = DEFAULT_CPU_REF_POWER_W
 
 # Licences relevées sur les fiches Hugging Face et PyPI (vérifiées le 03/12/2026).
 LICENCES: list[dict[str, str]] = [
@@ -220,6 +225,46 @@ def decrire_materiel() -> dict[str, object]:
     }
 
 
+def estimer_energie_wh(duree_s: float, puissance_w: float = PUISSANCE_CPU_REF_W) -> float:
+    """Estime la consommation électrique locale en Wh (puissance en W * durée en s / 3600)."""
+    if puissance_w < 0:
+        raise ValueError("La puissance électrique doit être positive ou nulle.")
+    return max(0.0, float(duree_s)) * float(puissance_w) / 3600.0
+
+
+def construire_estimation_energie(
+    duree_indexation_s: float,
+    latence_hybride_moy_s: float,
+    latence_complete_moy_s: float,
+    *,
+    puissance_w: float = PUISSANCE_CPU_REF_W,
+) -> dict[str, object]:
+    """Résume la consommation énergétique locale (indexation unique et recherche) sans inventer le coût serveur."""
+    idx_wh = estimer_energie_wh(duree_indexation_s, puissance_w)
+    hyb_1_wh = estimer_energie_wh(latence_hybride_moy_s, puissance_w)
+    comp_1_wh = estimer_energie_wh(latence_complete_moy_s, puissance_w)
+    ratio = (
+        round(latence_complete_moy_s / latence_hybride_moy_s, 1)
+        if latence_hybride_moy_s > 0
+        else None
+    )
+    return {
+        "puissance_reference_w": float(puissance_w),
+        "note_puissance": NOTE_PUISSANCE_REFERENCE,
+        "indexation_unique_wh": round(idx_wh, 2),
+        "hybride_sans_cross_encoder_mwh_par_question": round(hyb_1_wh * 1000.0, 2),
+        "hybride_sans_cross_encoder_wh_pour_100_questions": round(hyb_1_wh * 100.0, 2),
+        "chaine_complete_recherche_mwh_par_question": round(comp_1_wh * 1000.0, 2),
+        "chaine_complete_recherche_wh_pour_100_questions": round(comp_1_wh * 100.0, 2),
+        "ratio_chaine_vs_hybride": ratio,
+        "energie_serveur_llm_wh": None,
+        "note_serveur_llm": (
+            "Non mesurable localement pour un modèle hébergé à distance ; "
+            "les estimations ci-dessus couvrent uniquement l'exécution locale (indexation unique et recherche CPU)."
+        ),
+    }
+
+
 def mesurer_une_recherche(chaine, texte_question: str) -> tuple[float, float]:
     """Chronomètre une question, en ms : (hybride seul, chaîne complète avec Cross-Encoder).
 
@@ -281,6 +326,8 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
         latences_recherche.append(latence_complete)
         identifiants.append(question.id)
 
+    resume_hybride = resumer_latences(latences_hybride)
+    resume_recherche = resumer_latences(latences_recherche)
     resultats = {
         "date_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "jeu": "validation.json",
@@ -290,8 +337,13 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
         "taille_modeles_disque_mo": taille_dossier_mo(EMBEDDING_CACHE_DIR),
         "ram_avant_chargement": ram_depart,
         "ram_apres_mesure": memoire_processus_mo(),
-        "latence_recherche_hybride_sans_cross_encoder": resumer_latences(latences_hybride),
-        "latence_recherche_seule": resumer_latences(latences_recherche),
+        "latence_recherche_hybride_sans_cross_encoder": resume_hybride,
+        "latence_recherche_seule": resume_recherche,
+        "estimation_energie_locale": construire_estimation_energie(
+            duree_indexation_s,
+            resume_hybride["moyenne_s"],
+            resume_recherche["moyenne_s"],
+        ),
         "licences": LICENCES,
     }
 

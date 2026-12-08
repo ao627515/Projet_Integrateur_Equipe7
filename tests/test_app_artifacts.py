@@ -22,6 +22,7 @@ from src.app import (
     ProfileConfig,
     PrototypeConfig,
     build_prototype_artifacts,
+    explain_stage1_model,
     load_articles_index,
     load_model_card,
     load_prototype_config,
@@ -424,6 +425,34 @@ class AppArtifactsTests(unittest.TestCase):
             rc_bad = build_index_main(["--profile", "profil_inexistant"])
         self.assertEqual(rc_bad, 2)
         self.assertIn("Erreur", stderr_buf.getvalue())
+
+    def test_explain_stage1_model(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stage1_refusal.json"
+            scorer = JsonStage1Scorer(
+                feature_schema="6_signals_with_reranker",
+                scaler_mean=(0.8, 3.0, 5.0, -1.5, 0.3, -2.0),
+                scaler_scale=(0.02, 0.6, 1.3, 0.6, 0.3, 0.5),
+                coef=(-0.45, 0.12, 0.25, -0.37, 0.09, -0.56),
+                intercept=-0.38,
+                tau_doute=0.779,
+                tau_refus=0.80,
+                max_false_refusal_rate=0.04,
+                c_reg=0.1,
+                profile_name="standard",
+                corpus_sha256="c1",
+                validation_sha256="v1",
+            )
+            scorer.save(path)
+            ex = explain_stage1_model(path)
+        self.assertEqual(ex["profile_name"], "standard")
+        self.assertEqual(len(ex["signals"]), 6)
+        self.assertEqual(ex["signals"][0]["name"], "c_lm5")
+        self.assertEqual(ex["signals"][0]["effet_sur_prob_hors_champ"], "diminue_refus")
+        abs_vals = [s["abs_coef"] for s in ex["signals"]]
+        self.assertEqual(abs_vals, sorted(abs_vals, reverse=True))
+        self.assertAlmostEqual(sum(s["part_poids_pct"] for s in ex["signals"]), 100.0, delta=0.5)
+        self.assertIn("note_colinearite", ex)
 
 
 if __name__ == "__main__":
