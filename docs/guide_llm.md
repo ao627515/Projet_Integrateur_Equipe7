@@ -213,7 +213,9 @@ Pour le déploiement du prototype applicatif, le prompt système actif passe à 
 
 ### 7.5. Passage à la version active `1.3`
 
-La version **`1.3`** ajoute la règle 7 de sécurité sans modifier les règles juridiques 1 à 6 : isolation explicite de `<question_utilisateur>` et `<extraits_officiels>` en tant que données passives, résistance au détournement de rôle, non-divulgation des consignes internes et interdiction d'insérer des liens ou images externes dans la réponse. Ce verrou est complété dans le pipeline par la normalisation Unicode (`sanitize_input_text`), le rappel post-contexte dans `build_verification_user_prompt`, le filtrage de sortie (`sanitize_model_output`) et le banc adversarial réel `10/10` (`tests/test_security_suite.py`).
+La version **`1.3`** ajoute la règle 7 de sécurité sans modifier les règles juridiques 1 à 6 : isolation explicite de `<question_utilisateur>` et `<extraits_officiels>` en tant que données passives, résistance au détournement de rôle, non-divulgation des consignes internes et interdiction d'insérer des liens ou images externes dans la réponse. Ce verrou est complété dans le pipeline par la normalisation Unicode (`sanitize_input_text`), le rappel post-contexte dans `build_verification_user_prompt`, le filtrage de sortie (`sanitize_model_output`) et le banc d'essai réel `10/10` (`tests/test_security_suite.py`).
+
+Les résultats détaillés de cette vérification sur `anthropic/claude-haiku-5-5` (`10/10 PASS` en `47,6 s`, `0` citation invalide, et `0 / 199` faux blocage en couche 1 sur `validation.json` et les cas piégeux légitimes) sont consignés dans [reports/audit_securite_llm.md](../reports/audit_securite_llm.md).
 
 ---
 
