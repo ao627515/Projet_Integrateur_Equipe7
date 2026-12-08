@@ -87,6 +87,7 @@
   },
   "estimation_energie_locale": {
     "puissance_reference_w": 45.0,
+    "note_puissance": "Hypothèse de 45 W reprise de l'atelier de la Séance 9 (ordinateur portable ordinaire), non mesurée sur l'ordinateur des tests.",
     "indexation_unique_wh": 9.78,
     "hybride_sans_cross_encoder_mwh_par_question": 8.0,
     "hybride_sans_cross_encoder_wh_pour_100_questions": 0.8,

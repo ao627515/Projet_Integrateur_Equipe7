@@ -131,6 +131,7 @@ class TestEnergieLocale(unittest.TestCase):
 
         resume = construire_estimation_energie(782.7, 0.64, 13.92)
         self.assertEqual(resume["puissance_reference_w"], 45.0)
+        self.assertIn("non mesurée", resume["note_puissance"])
         self.assertAlmostEqual(resume["indexation_unique_wh"], 9.78, places=2)
         self.assertAlmostEqual(resume["hybride_sans_cross_encoder_mwh_par_question"], 8.0, places=2)
         self.assertAlmostEqual(resume["chaine_complete_recherche_mwh_par_question"], 174.0, places=2)

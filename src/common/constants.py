@@ -53,6 +53,12 @@ DEFAULT_FINETUNE_MAX_DURATION_S: int = 10_800
 MIN_QUESTION_LENGTH: int = 5
 MAX_QUESTION_LENGTH: int = 2000
 
+# Hypothèse reprise de l'atelier de la Séance 9 (ordinateur portable ordinaire) :
+# cette puissance n'a pas été mesurée sur l'ordinateur des tests.
 DEFAULT_CPU_REF_POWER_W: float = 45.0
+NOTE_PUISSANCE_REFERENCE: str = (
+    "Hypothèse de 45 W reprise de l'atelier de la Séance 9 (ordinateur portable ordinaire), "
+    "non mesurée sur l'ordinateur des tests."
+)
 DEFAULT_API_RATE_LIMIT_PER_MINUTE: int = 30
 DEFAULT_API_RATE_LIMIT_WINDOW_S: float = 60.0

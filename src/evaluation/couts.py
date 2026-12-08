@@ -27,7 +27,11 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common.constants import DEFAULT_CPU_REF_POWER_W, DEFAULT_LATENCY_ALERT_MS
+from src.common.constants import (
+    DEFAULT_CPU_REF_POWER_W,
+    DEFAULT_LATENCY_ALERT_MS,
+    NOTE_PUISSANCE_REFERENCE,
+)
 
 # Tarifs publics Anthropic en dollars par million de jetons (prompts < 100 000 jetons).
 PRIX_HAIKU_ENTREE_PAR_MILLION: float = 0.10
@@ -246,6 +250,7 @@ def construire_estimation_energie(
     )
     return {
         "puissance_reference_w": float(puissance_w),
+        "note_puissance": NOTE_PUISSANCE_REFERENCE,
         "indexation_unique_wh": round(idx_wh, 2),
         "hybride_sans_cross_encoder_mwh_par_question": round(hyb_1_wh * 1000.0, 2),
         "hybride_sans_cross_encoder_wh_pour_100_questions": round(hyb_1_wh * 100.0, 2),

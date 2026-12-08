@@ -203,7 +203,8 @@ $env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py 
 ## Licence
 
 - **Code du dépôt :** licence **MIT** (voir [LICENSE](LICENSE)).
-- **Modèles pré-entraînés :** `intfloat/multilingual-e5-large` (`MIT`), `BM25` & `RapidOCR` (`Apache-2.0`), et `jinaai/jina-reranker-v2-base-multilingual` (`CC-BY-NC-4.0`, usage non commercial uniquement ; pour un déploiement commercial, utiliser le profil hybride sans Cross-Encoder).
+- **Modèles pré-entraînés :** `intfloat/multilingual-e5-large` (`MIT`) et `jinaai/jina-reranker-v2-base-multilingual` (`CC-BY-NC-4.0`, usage non commercial uniquement ; pour un déploiement commercial, utiliser le profil hybride sans Cross-Encoder).
+- **Bibliothèques :** `rank-bm25` pour BM25 et `RapidOCR` pour l'OCR (`Apache-2.0` toutes les deux).
 
 ## Règles Git
 - Aucun travail direct sur `main` : toute tâche passe par une branche dédiée et une **Pull Request relue** par au moins un autre membre.
