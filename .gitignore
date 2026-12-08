@@ -31,6 +31,7 @@ models/*.safetensors
 models/*.gguf
 models/*.onnx
 models/*.npy
+models/checkpoints_affinage/
 
 # Documents de travail Word / PDF (jamais versionnés)
 *.docx

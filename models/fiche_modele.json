@@ -1,0 +1,72 @@
+{
+  "profile_name": "standard",
+  "feature_schema": "6_signals_with_reranker",
+  "parameters": {
+    "retrieval_mode": "hybrid_dense",
+    "embedding_model": "intfloat/multilingual-e5-large",
+    "bm25_weight": 0.1,
+    "dense_weight": 0.9,
+    "use_reranker": true,
+    "reranker_model": "jinaai/jina-reranker-v2-base-multilingual",
+    "reranker_candidates": 15,
+    "stage1_max_false_refusal_rate": 0.04,
+    "stage1_c_reg": 0.1
+  },
+  "model_metadata": {
+    "retrieval_mode": "hybrid_dense",
+    "embedding_model": "intfloat/multilingual-e5-large",
+    "licence": "MIT",
+    "taille_go": 3.34,
+    "taille_embedding_go": 2.24,
+    "dimension": 1024,
+    "reranker_model": "jinaai/jina-reranker-v2-base-multilingual",
+    "reranker_licence": "CC-BY-NC-4.0",
+    "taille_reranker_go": 1.1,
+    "usage_note": "Usage non commercial uniquement"
+  },
+  "versions": {
+    "prompt_version": "1.3",
+    "git_commit": "438072f",
+    "built_at_utc": "2026-12-04T13:45:00Z",
+    "python": "3.12.16",
+    "libraries": {
+      "numpy": "2.5.5",
+      "scikit-learn": "1.9.1",
+      "rank-bm25": "0.2.2",
+      "fastembed": "0.9.1",
+      "torch": "2.15.0",
+      "pydantic": "2.14.4",
+      "litellm": "1.111.1",
+      "fastapi": "0.165.1",
+      "uvicorn": "0.55.0",
+      "streamlit": "1.68.0"
+    }
+  },
+  "data_fingerprints": {
+    "corpus_sha256": "d11427030df93d05b04d560358ee963a089de3fad625871258eb25c23465a389",
+    "validation_sha256": "b6bc2935e429557e3bd0df3f8888b4bf108916b81b09d31b9cafa3ea2ca9d775",
+    "articles_index_sha256": "476152d150fe0cd4e5e84ccf6f636f02b28b4de11673dd9734011fb09f2ea600",
+    "stage1_model_sha256": "c5049467eee9e99a5288eb2cea83a77609f9d36f19ad3c539d41783a1095a229",
+    "articles_count": 441,
+    "validation_count": 189
+  },
+  "metrics_validation": {
+    "rappel5_aveugle_pct": 70.2,
+    "succes5_aveugle_pct": 75.1,
+    "rappel5_global_pct": 66.2,
+    "succes5_global_pct": 70.6,
+    "latency_p50_ms": 121.48,
+    "latency_p95_ms": 265.78,
+    "refus_hors_champ_oof_pct": 31.4,
+    "faux_refus_oof_pct": 1.4,
+    "prudence_doute_oof_pct": 14.3,
+    "auc_roc_oof": 0.78,
+    "tau_doute": 0.779,
+    "tau_refus": 0.8
+  },
+  "limitations": [
+    "Couvre uniquement la loi n° 013-2026/ALP (Code du travail du Burkina Faso).",
+    "Les décrets d'application et conventions collectives ne sont pas inclus.",
+    "Aide documentaire : ne remplace ni un avocat ni un inspecteur du travail."
+  ]
+}

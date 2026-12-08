@@ -1,4 +1,4 @@
-"""Export stratifié et exécution bout-en-bout pour l'audit manuel de fidélité LLM (B4).
+"""Export stratifié et exécution bout-en-bout pour l'audit manuel de fidélité LLM.
 
 Respecte strictement l'isolation du jeu de test :
 - `ValidationCacheSource` croise `validation.json` et `stage2_validation_cache.jsonl`.
@@ -318,7 +318,7 @@ class TestRawResultsSource:
         return "test"
 
     def load(self) -> list[AuditCandidate]:
-        _require_existing_file(self.raw_results_path, "Résultats bruts J5")
+        _require_existing_file(self.raw_results_path, "Résultats bruts du jeu de test")
         raw = json.loads(self.raw_results_path.read_text(encoding="utf-8"))
         models = raw.get("models", {})
         if self.model_label not in models:
@@ -547,7 +547,7 @@ def format_expected_articles(
         if art is None:
             blocks.append(f"[Art. {num}] (introuvable)")
         else:
-            blocks.append(f"[Art. {art.numero} — {art.titre} / {art.section}]\n{art.texte}")
+            blocks.append(f"[Art. {art.numero} : {art.titre} / {art.section}]\n{art.texte}")
     return "\n\n".join(blocks)
 
 
@@ -713,7 +713,7 @@ def _rows_to_csv_text(rows: Sequence[Mapping[str, str]]) -> str:
 
 
 class FidelityAuditRunner:
-    """Orchestre l'échantillonnage, la génération (avec cache/reprise) et l'export CSV atomique."""
+    """Enchaîne l'échantillonnage, la génération (avec cache/reprise) et l'export CSV atomique."""
 
     def __init__(
         self,

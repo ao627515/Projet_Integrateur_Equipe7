@@ -37,3 +37,28 @@ DEFAULT_HYBRID_BM25_WEIGHT: float = 0.1
 DEFAULT_HYBRID_DENSE_WEIGHT: float = 0.9
 DEFAULT_BOOTSTRAP_ITERATIONS: int = 10_000
 DEFAULT_LATENCY_ALERT_MS: float = 10_000.0
+
+DEFAULT_FINETUNE_MODEL: str = "intfloat/multilingual-e5-small"
+DEFAULT_FINETUNE_EPOCHS: int = 5
+DEFAULT_FINETUNE_BATCH_SIZE: int = 16
+DEFAULT_FINETUNE_LR: float = 2e-5
+DEFAULT_FINETUNE_HEAD_LR: float = 1e-3
+DEFAULT_FINETUNE_WEIGHT_DECAY: float = 0.01
+DEFAULT_FINETUNE_WARMUP_RATIO: float = 0.1
+DEFAULT_FINETUNE_PATIENCE: int = 2
+DEFAULT_FINETUNE_PARTIAL_LAYERS: int = 2
+DEFAULT_FINETUNE_DROPOUT: float = 0.1
+DEFAULT_FINETUNE_MAX_DURATION_S: int = 10_800
+
+MIN_QUESTION_LENGTH: int = 5
+MAX_QUESTION_LENGTH: int = 2000
+
+# Hypothèse de référence pour un ordinateur portable ordinaire :
+# cette puissance n'a pas été mesurée sur la machine utilisée pour les tests.
+DEFAULT_CPU_REF_POWER_W: float = 45.0
+NOTE_PUISSANCE_REFERENCE: str = (
+    "Hypothèse de 45 W pour un ordinateur portable ordinaire, "
+    "non mesurée sur la machine utilisée pour les tests."
+)
+DEFAULT_API_RATE_LIMIT_PER_MINUTE: int = 30
+DEFAULT_API_RATE_LIMIT_WINDOW_S: float = 60.0

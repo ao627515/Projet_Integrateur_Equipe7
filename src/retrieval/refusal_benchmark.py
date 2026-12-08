@@ -60,11 +60,15 @@ def decide_prob_action(prob: float, tau_doute: float, tau_refus: float) -> str:
     return "repondre"
 
 
-def _statut_champ(item: Any) -> str:
+def extract_statut_champ(item: Any) -> str:
+    """Extrait le champ statut_champ depuis un dictionnaire ou un DTO."""
     return str(item["statut_champ"] if isinstance(item, Mapping) else getattr(item, "statut_champ"))
 
 
-def _distribution_stats(scores: np.ndarray) -> tuple[float, float, float, float, float, float]:
+_statut_champ = extract_statut_champ
+
+
+def distribution_stats(scores: np.ndarray) -> tuple[float, float, float, float, float, float]:
     """Calcule (s1, s2, s5, delta_12, mean_top5, z_s1) à partir d'un vecteur de scores."""
     arr = np.asarray(scores, dtype=float)
     desc = np.sort(arr)[::-1]
@@ -145,7 +149,7 @@ def _build_question_features(
     )
 
 
-def _calibrate_prob_thresholds(
+def calibrate_prob_thresholds(
     probs_train: np.ndarray,
     statuts_train: Sequence[str],
     max_false_refusal_rate: float,
@@ -499,10 +503,17 @@ def run_refusal_ablation_oof(
     return [row_a, row_b, row_c, row_d]
 
 
+_calibrate_prob_thresholds = calibrate_prob_thresholds
+_distribution_stats = distribution_stats
+
+
 __all__ = [
     "ACTION_LABELS",
     "RefusalBenchmarkRow",
     "STATUT_LABELS",
+    "calibrate_prob_thresholds",
     "decide_prob_action",
+    "distribution_stats",
+    "extract_statut_champ",
     "run_refusal_ablation_oof",
 ]

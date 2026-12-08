@@ -9,6 +9,7 @@ from typing import Any, Mapping, Sequence
 
 from src.retrieval.benchmark_catalog import (
     METHODOLOGICAL_JUSTIFICATION,
+    MODEL_CARDS,
     REFERENCE_LEXICAL_ID,
 )
 
@@ -63,6 +64,10 @@ class BenchmarkSystemResult:
     pretraitement: str
     source_citation: str
     notes: str
+    donnees_entrainement: str = ""
+    parametres: str = ""
+    version_legere: str = ""
+    model_card_url: str = ""
 
 
 def _format_ci(low: float | None, high: float | None) -> str:
@@ -176,7 +181,7 @@ def render_markdown_report(
     lines.extend(
         [
             "",
-            "## 2. Fiche des modèles pré-entraînés",
+            "## 2. Fiches des modèles pré-entraînés",
             "",
             "| Système | Modèle exact | Dim. | Prétraitement attendu | Citation / Source | Remarque |",
             "| :--- | :--- | :---: | :--- | :--- | :--- |",
@@ -188,12 +193,37 @@ def render_markdown_report(
             f"| {r.label} | `{r.model_id}` | {dim_str} | {r.pretraitement} | {r.source_citation} | {r.notes} |"
         )
 
+    lines.extend(["", "### Fiches détaillées par modèle", ""])
+    for r in results:
+        card_fallback = MODEL_CARDS.get(r.system_id)
+        donnees = r.donnees_entrainement or (card_fallback.donnees_entrainement if card_fallback else "") or "Non renseigné"
+        params = r.parametres or (card_fallback.parametres if card_fallback else "") or "Non renseigné"
+        legere = r.version_legere or (card_fallback.version_legere if card_fallback else "") or "Non renseigné"
+        url = r.model_card_url or (card_fallback.model_card_url if card_fallback else "")
+        cache_txt = f" ; cache mesuré : {r.taille_cache_mo:.1f} Mo" if r.taille_cache_mo is not None else ""
+        size_txt = f"{r.taille_go_reference:.2f} Go" if r.taille_go_reference >= 0.01 else "< 1 Mo"
+        comm_txt = "Oui" if r.usage_commercial else "Non"
+        dim_txt = f" ; dim. {r.dimension}" if r.dimension is not None else ""
+        card_link = f"[{r.source_citation}]({url})" if url else r.source_citation
+        lines.extend(
+            [
+                f"#### {r.label} (`{r.model_id}`)",
+                f"- **Données d'entraînement** : {donnees}.",
+                f"- **Licence (usage commercial)** : {r.licence} ({comm_txt}).",
+                f"- **Taille** : {params} ; référence disque : {size_txt}{dim_txt}{cache_txt}.",
+                f"- **Temps sur notre machine** : indexation {r.temps_indexation_s:.2f} s ; latence moy {r.latence_moy_ms:.1f} ms / P95 {r.latence_p95_ms:.1f} ms (`{r.device_actif}`).",
+                f"- **Prétraitement attendu** : {r.pretraitement}.",
+                f"- **Version plus légère / alternative** : {legere}.",
+                f"- **Source et fiche officielle (model card)** : {card_link}.",
+                "",
+            ]
+        )
+
     lines.extend(
         [
-            "",
             "## 3. Justification méthodologique",
             "",
-            f"- **Absence d'affinage profond** : {METHODOLOGICAL_JUSTIFICATION['pas_d_affinage_profond']}",
+            f"- **Transfert progressif et affinage** : {METHODOLOGICAL_JUSTIFICATION['pas_d_affinage_profond']}",
             f"- **Exclusion de `camembert-base` brut** : {METHODOLOGICAL_JUSTIFICATION['exclusion_camembert_brut']}",
             f"- **Strict respect du protocole** : {METHODOLOGICAL_JUSTIFICATION['protocole_validation_stricte']}",
             "",

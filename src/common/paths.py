@@ -13,7 +13,15 @@ FIGURES_DIR: Path = REPORTS_DIR / "figures"
 DOCS_DIR: Path = PROJECT_ROOT / "docs"
 SCRATCH_DIR: Path = PROJECT_ROOT / "scratch"
 LOGS_DIR: Path = PROJECT_ROOT / "logs"
+CONFIG_DIR: Path = PROJECT_ROOT / "config"
+MODELS_DIR: Path = PROJECT_ROOT / "models"
 EMBEDDING_CACHE_DIR: Path = PROJECT_ROOT / ".cache" / "fastembed"
+
+DEFAULT_PROTOTYPE_CONFIG_PATH: Path = CONFIG_DIR / "prototype_config.json"
+DEFAULT_ARTICLES_INDEX_PATH: Path = MODELS_DIR / "articles_index.npz"
+DEFAULT_STAGE1_MODEL_PATH: Path = MODELS_DIR / "stage1_refusal.json"
+DEFAULT_MODEL_CARD_PATH: Path = MODELS_DIR / "fiche_modele.json"
+DEFAULT_APP_LOG_PATH: Path = LOGS_DIR / "app.jsonl"
 
 DEFAULT_PDF_ADOBE_PATH: Path = RAW_DATA_DIR / "decret_no2026-0613_code_du_travail_new.pdf"
 DEFAULT_PDF_SCAN_PATH: Path = (
@@ -37,6 +45,11 @@ DEFAULT_QA_REPORT_PATH: Path = SCRATCH_DIR / "rapport_qa.md"
 DEFAULT_EMBEDDING_BENCHMARK_CSV_PATH: Path = REPORTS_DIR / "comparaison_embeddings.csv"
 DEFAULT_EMBEDDING_BENCHMARK_JSON_PATH: Path = REPORTS_DIR / "comparaison_embeddings.json"
 DEFAULT_EMBEDDING_BENCHMARK_MD_PATH: Path = REPORTS_DIR / "comparaison_embeddings.md"
+DEFAULT_AFFINAGE_CSV_PATH: Path = REPORTS_DIR / "affinage_embeddings.csv"
+DEFAULT_AFFINAGE_JSON_PATH: Path = REPORTS_DIR / "affinage_embeddings.json"
+DEFAULT_AFFINAGE_MD_PATH: Path = REPORTS_DIR / "affinage_embeddings.md"
+DEFAULT_AFFINAGE_FIG_PATH: Path = FIGURES_DIR / "affinage_courbes_perte.png"
+DEFAULT_AFFINAGE_CHECKPOINTS_DIR: Path = PROJECT_ROOT / "models" / "checkpoints_affinage"
 
 
 def assert_not_test_dataset(path: Path) -> None:

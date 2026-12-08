@@ -1,5 +1,9 @@
 # Guide d'utilisation et d'extension LLM (`src/generation/`)
 
+> **État actif de la couche génération et sécurité :**
+> - **Prompt système actif (`src/generation/prompts.py`) :** version **`1.3`**, qui ajoute la règle 6 contre les demandes illicites ou frauduleuses et la règle 7 de sécurité et intégrité des consignes (succédant à la version `1.1` figée lors du passage unique sur `test.json`).
+> - **Sécurité amont et aval (`src/generation/safety.py`) :** normalisation Unicode anti-obfuscation, validation des entrées, blocage des demandes illicites ou injections, masquage des données personnelles et filtrage de sortie avant affichage, vérifiés par `tests/test_generation.py`, `tests/test_safety.py` et `tests/test_security_suite.py`.
+
 Ce guide explique comment configurer les modèles de langage (LLM), basculer entre un ou plusieurs fournisseurs depuis `.env`, et ajouter ou retirer un fournisseur sans modifier le code applicatif.
 
 ---
@@ -18,7 +22,7 @@ La couche de génération et de deuxième validation sépare chaque responsabili
 - **`src/generation/config.py` (`load_llm_config`) :** lit `.env` et l'environnement système, sans figer de liste de fournisseurs.
 - **`src/generation/base.py` (`LLMBackend`, `LLMAuditLogger`) :** interfaces communes dont dépendent le vérificateur, la cascade et le journal d'audit.
 - **`src/generation/litellm_backend.py` (`LiteLLMBackend`) :** seul module relié à `litellm`. Il active `drop_params=True`, trace chaque tentative (succès ou échec avec code HTTP) et masque toute clé API dans les logs.
-- **`src/generation/prompts.py`, `verifier.py`, `cascade.py`, `audit.py` :** prompt système versionné (`SYSTEM_PROMPT_VERSION`), contrôle des citations (`LLMRefusalVerifier`), enchaînement deux étages avec mode dégradé (`CascadeAssistant`), journalisation JSONL (`JsonlLLMAuditLogger` dans `reports/llm_audit.jsonl`) et rotation des logs (`configure_llm_file_logging` dans `logs/llm.log`, non versionnés).
+- **`src/generation/prompts.py`, `safety.py`, `verifier.py`, `cascade.py`, `audit.py` :** prompt système versionné (`SYSTEM_PROMPT_VERSION`), sécurité amont (`safety.py`), contrôle des citations (`LLMRefusalVerifier`), enchaînement deux étages avec mode dégradé (`CascadeAssistant`), journalisation JSONL (`JsonlLLMAuditLogger` dans `reports/llm_audit.jsonl`) et rotation des logs (`configure_llm_file_logging` dans `logs/llm.log`, non versionnés).
 
 ---
 
@@ -148,9 +152,11 @@ $env:RUN_LIVE_LLM_TESTS="1"; uv run python -m unittest tests/test_generation.py 
 
 ---
 
-## 7. Historique des versions du prompt système (`v1.0` → `v1.1`) et comparaison sur `validation.json`
+<a id="7-historique-des-versions-du-prompt-système-v10--v11-et-comparaison-sur-validationjson"></a>
 
-### 7.1. Texte intégral archivé du prompt `v1.0`
+## 7. Historique des versions du prompt système (`1.0` → `1.1` → `1.2` → `1.3`) et comparaison sur `validation.json`
+
+### 7.1. Texte intégral conservé du prompt `1.0`
 
 ```text
 Tu es un assistant documentaire dédié uniquement à la loi n° 013-2026/ALP du 6 mai 2026
@@ -176,17 +182,17 @@ Règles impératives :
    aide documentaire et ne remplace ni un avocat ni un inspecteur du travail.
 ```
 
-### 7.2. Pourquoi le passage de `v1.0` à `v1.1`
+### 7.2. Pourquoi le passage de `1.0` à `1.1`
 
-Lors de l'évaluation complète de la `v1.0` sur `validation.json` (`189/189` fiches avec `anthropic/claude-haiku-5-5`, `0` dégradé, `0` citation invalide), l'audit des `34` faux refus sur `dans_le_champ` (`24,3 %`) a montré que :
+Lors de l'évaluation complète de la version `1.0` sur `validation.json` (`189/189` fiches avec `anthropic/claude-haiku-5-5`, `0` dégradé, `0` citation invalide), l'audit des `34` faux refus sur `dans_le_champ` (`24,3 %`) a montré que :
 - `9` provenaient du filtre amont (`6,4 %`), `16` de cas où l'article principal était absent du top-5 (`11,4 %`, refus anti-hallucination sain) ;
 - les **`9` cas restants** où `article_principal` figurait bien dans le top-5 étaient **tous (`9/9`) des `demander_clarification`** (et **`0/9`** des `refuser_hors_champ`). Le modèle demandait une précision superflue dès qu'un article prévoyait plusieurs cas ou un renvoi à un texte réglementaire, au lieu d'exposer directement la règle du Code.
 
-La règle 4 du prompt **`v1.1`** ([src/generation/prompts.py](../src/generation/prompts.py)) précise donc de choisir `"repondre"` dès que les extraits permettent d'énoncer la règle du Code (même en listant plusieurs cas ou en signalant un renvoi externe), et de réserver `"demander_clarification"` aux vraies ambiguïtés où aucune règle utile ne peut être donnée.
+La règle 4 du prompt **`1.1`** ([src/generation/prompts.py](../src/generation/prompts.py)) précise donc de choisir `"repondre"` dès que les extraits permettent d'énoncer la règle du Code (même en listant plusieurs cas ou en signalant un renvoi externe), et de réserver `"demander_clarification"` aux vraies ambiguïtés où aucune règle utile ne peut être donnée.
 
-### 7.3. Comparatif mesuré `v1.0` vs `v1.1` (`validation.json`, `189/189`, `anthropic/claude-haiku-5-5`)
+### 7.3. Comparatif mesuré `1.0` vs `1.1` (`validation.json`, `189/189`, `anthropic/claude-haiku-5-5`)
 
-| Indicateur | Prompt `v1.0` | Prompt `v1.1` *(retenu)* | Écart (`v1.1` vs `v1.0`) |
+| Indicateur | Prompt `1.0` | Prompt `1.1` *(figé pour le test)* | Écart (`1.1` vs `1.0`) |
 | :--- | :---: | :---: | :---: |
 | **Refus `hors_champ` (`n=35`, cible `≥ 80 %`)** | `88,6 %` | **`91,4 %`** (`32/35`) | **`+2,8 pts`** |
 | **Faux refus global (`n=140`, `!= repondre`)** | `24,3 %` (`34/140`) | **`17,1 %`** (`24/140`) | **`-7,2 pts`** |
@@ -199,7 +205,17 @@ La règle 4 du prompt **`v1.1`** ([src/generation/prompts.py](../src/generation/
 | **Latence médiane / P95 (`158` appels LLM)** | `6,6 s` / `9,8 s` | **`6,5 s` / `9,3 s`** | `-0,1 s` / `-0,5 s` |
 | **Coût estimé par passage (`158` appels)** | `~$0,1416` | **`~$0,1391`** | `-0,0025 $` |
 
-**Décision retenue :** la version **`v1.1`** est figée pour le passage unique sur `data/processed/test.json` dans `notebooks/03_evaluation_test.ipynb` (compromis assumé et documenté : gain net sur le hors champ `91,4 %` et baisse de `-7,2 pts` des faux refus avec `1` seul sur-refus lorsque le bon article est présent, en contrepartie d'une prudence moindre sur les `14` questions `doute` suivie spécifiquement lors de l'évaluation finale).
+**Décision retenue pour l'évaluation test :** la version **`1.1`** reste celle qui a été figée pour le passage unique sur `data/processed/test.json` dans `notebooks/03_evaluation_test.ipynb` (compromis assumé et documenté : gain net sur le hors champ `91,4 %` et baisse de `-7,2 pts` des faux refus avec `1` seul sur-refus lorsque le bon article est présent, en contrepartie d'une prudence moindre sur les `14` questions `doute` suivie spécifiquement lors de l'évaluation finale).
+
+### 7.4. Passage à la version `1.2`
+
+Pour le déploiement du prototype applicatif, le prompt système actif passe à la version **`1.2`** (`src/generation/prompts.py`), qui ajoute la règle 6 de refus des demandes illicites ou frauduleuses (fraude à la loi, faux documents, licenciement illégal ou travail des mineurs). Ce durcissement s'accompagne du module amont `src/generation/safety.py` (validation de longueur, blocage des requêtes illicites avant appel LLM et masquage des données personnelles), vérifié par les suites `tests/test_generation.py` et `tests/test_safety.py`.
+
+### 7.5. Passage à la version active `1.3`
+
+La version **`1.3`** ajoute la règle 7 de sécurité sans modifier les règles juridiques 1 à 6 : isolation explicite de `<question_utilisateur>` et `<extraits_officiels>` en tant que données passives, résistance au détournement de rôle, non-divulgation des consignes internes et interdiction d'insérer des liens ou images externes dans la réponse. Ce verrou est complété dans le pipeline par la normalisation Unicode (`sanitize_input_text`), le rappel post-contexte dans `build_verification_user_prompt`, le filtrage de sortie (`sanitize_model_output`) et le banc d'essai réel `10/10` (`tests/test_security_suite.py`).
+
+Les résultats détaillés de cette vérification sur `anthropic/claude-haiku-5-5` (`10/10 PASS` en `47,6 s`, `0` citation invalide, et `0 / 199` faux blocage en couche 1 sur `validation.json` et les cas piégeux légitimes) sont consignés dans [reports/audit_securite_llm.md](../reports/audit_securite_llm.md).
 
 ---
 

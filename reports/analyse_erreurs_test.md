@@ -36,7 +36,7 @@ Le **bootstrap** est une méthode statistique de rééchantillonnage avec remise
 | vs **Hybride (`BM25 + E5`)** | `toutes` (`n = 60`) | `+5,0 pts` `[-4,8 ; +14,8]` | `+1,9 pts` `[-8,0 ; +11,6]` | Non significatif à `95 %` |
 | *Hybride (`BM25 + E5`) vs **BM25 brut*** | `aveugle` (`n = 45`) | `+44,4 pts` `[+27,3 ; +62,2]` | `+38,9 pts` `[+25,8 ; +52,6]` | **Solide** |
 
-L'essentiel du gain vient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
+La principale source de gain provient donc du passage à la recherche hybride : contre l'Hybride, l'apport du Cross-Encoder n'est pas statistiquement établi sur `test.json` (borne basse à `+0,0 pt` en `Succès@5` `aveugle`).
 
 *Figure associée : `reports/figures/fig_bootstrap_gains_test.png`.*
 
@@ -85,6 +85,39 @@ L'audit détaillé des `60` questions `dans_le_champ` (`reports/figures/fig_anal
 - **1er étage (`top-15`) contre 2e étage (`Cross-Encoder` `top-5`) :** le 1er étage atteint `Succès@5 = 61,7 %` et place l'article principal dans ses `15` premiers candidats pour **`78,3 %`** des questions (`47/60`). Le Cross-Encoder progresse à `66,7 %` (`33` succès conservés, `7` gains dont un gain de `+25,0 pts` en registre `courant`), mais provoque `4` régressions (`Q029`, `Q158`, `Q161` et un cas sur `equipe`) et ne promeut pas `3` cas présents dans le top-15 (`Q036`, `Q021` et `1` autre). Le principal frein reste les **`13/60` articles absents du top-15 initial**.
 - **Stabilité sur les `16` paires `FAM` :** `7` paires réussissent sur les deux formulations (`2/2`), `5` sont instables (`1/2` : `FAM_01`, `FAM_02`, `FAM_04`, `FAM_05`, `FAM_10`, souvent liées à un changement de registre `soutenu` / `populaire`), et `4` échouent sur les deux versions (`0/2` : `FAM_03`, `FAM_06`, `FAM_09`, `FAM_15`). L'indice de Jaccard moyen entre les deux top-5 d'une même paire vaut `0,231` et l'accord au rang 1 vaut `18,8 %`.
 
+### 4.1 Équité par sous-groupe (IC 95 % bootstrap par famille, `Selected_CascadeLLM`)
+
+Les intervalles ci-dessous sont calculés par bootstrap par blocs `famille_id` (`10 000` tirages, graine `42`, `bootstrap_sous_groupes` sur `reports/resultats_test_par_question.csv`, sans rouvrir `test.json`) :
+
+| Regroupement | Sous-groupe | `n` (`familles`) | `Succès@5` [IC 95 %] | `Rappel@5` [IC 95 %] | `Faux refus` [IC 95 %] |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `registre` | `populaire` | `26` (`24`) | `76,9 %` `[59,3 ; 92,3]` | `64,1 %` `[50,6 ; 78,0]` | `11,5 %` `[0,0 ; 25,0]` |
+| `registre` | `courant` | `20` (`19`) | `65,0 %` `[42,9 ; 89,5]` | `51,7 %` `[37,5 ; 66,7]` | `15,0 %` `[0,0 ; 31,6]` |
+| `registre` | `soutenu` | `14` (`14`) | `50,0 %` `[21,4 ; 78,6]` | `44,0 %` `[26,2 ; 63,1]` | `14,3 %` `[0,0 ; 35,7]` |
+| `origine` | `aveugle` | `45` (`29`) | `68,9 %` `[53,2 ; 84,4]` | `57,0 %` `[47,4 ; 67,4]` | `8,9 %` `[2,2 ; 17,5]` |
+| `origine` | `equipe` | `15` (`15`) | `60,0 %` `[33,3 ; 86,7]` | `50,0 %` `[28,9 ; 72,2]` | `26,7 %` `[6,7 ; 46,8]` |
+| `renvoi_externe` | `sans_renvoi` | `51` (`35`) | `60,8 %` `[46,0 ; 75,5]` | `52,6 %` `[42,3 ; 62,9]` | `15,7 %` `[6,4 ; 26,5]` |
+| `renvoi_externe` | `avec_renvoi` | `9` (`9`) | `100,0 %` `[100,0 ; 100,0]` | `70,4 %` `[51,9 ; 88,9]` | `0,0 %` `[0,0 ; 0,0]` |
+| `mono_vs_multi` | `mono_article` | `15` (`14`) | `73,3 %` `[50,0 ; 92,9]` | `73,3 %` `[50,0 ; 92,9]` | `26,7 %` `[6,2 ; 50,0]` |
+| `mono_vs_multi` | `multi_articles` | `45` (`30`) | `64,4 %` `[48,8 ; 80,0]` | `49,3 %` `[39,6 ; 59,0]` | `8,9 %` `[2,1 ; 17,4]` |
+
+- Les intervalles des trois registres se chevauchent (l'écart observé entre `populaire` et `soutenu` reste un signal à surveiller plutôt qu'une différence établie avec `n = 14`), tandis que les questions `multi_articles` perdent nettement en `Rappel@5` (`49,3 %` `[39,6 ; 59,0]`). Les très petits découpages par Titre (`n < 10`) et la zone `doute` (`n = 6`) restent purement descriptifs.
+
+### 4.2 Explicabilité du filtre amont (`Stage1RefusalFilter`)
+
+Pour les réponses générées, la restitution des articles cités assure l'explicabilité textuelle. Pour le classifieur logistique amont calibré dans `models/stage1_refusal.json` (`explain_stage1_model`, profil `standard`, `alpha = 0,04`, `tau_doute = 0,779`, `tau_refus = 0,800`, ordonnée à l'origine `-0,3844`), les poids standardisés des `6` signaux s'ordonnent ainsi :
+
+| Signal | Description | Coefficient standardisé | Part du poids absolu | Effet sur `P(hors_champ)` quand le signal augmente |
+| :--- | :--- | :---: | :---: | :--- |
+| `c_lm5` | Moyenne des `5` logits Cross-Encoder | `-0,5605` | `30,1 %` | Diminue le refus |
+| `d_s1` | Score cosinus dense top-1 (`e5-large`) | `-0,4558` | `24,4 %` | Diminue le refus |
+| `c_l1` | Logit Cross-Encoder top-1 | `-0,3761` | `20,2 %` | Diminue le refus |
+| `b_z1` | Z-score BM25 top-1 | `+0,2540` | `13,6 %` | Augmente le refus (ajustement conditionnel) |
+| `d_z1` | Z-score dense top-1 | `+0,1276` | `6,8 %` | Augmente le refus (ajustement conditionnel) |
+| `c_l1_minus_l2` | Marge top-1 − top-2 Cross-Encoder | `+0,0906` | `4,9 %` | Augmente le refus |
+
+- Les trois scores directs de pertinence (`c_lm5`, `d_s1`, `c_l1`) concentrent **`74,7 %`** du poids total et abaissent la probabilité de refus. En raison de la colinéarité entre signaux denses et Cross-Encoder, les coefficients résiduels (`b_z1`, `d_z1`, `c_l1_minus_l2`) doivent s'interpréter conjointement et non isolément.
+
 ---
 
 ## 5. Bilan face aux critères du protocole et acceptation opérationnelle
@@ -99,7 +132,7 @@ L'audit détaillé des `60` questions `dans_le_champ` (`reports/figures/fig_anal
 | **Zone `doute` (`n = 6`)** | Prudence sans réponse péremptoire erronée | `83,3 %` de prudence (`5/6` : `1` clarif., `4` refus, `1` rép.) | **Partiel** |
 | **Citations inventées (`n = 68` appels LLM)** | `0 %` | **`0,0 %`** (`0/68`, `0` dégradé) | **Atteint** |
 | **Latence** | `< 10 s` en moyenne (vs PDF 127 à 128 p.) | Moyenne **`7,98 s`**, médiane **`7,00 s`** (`P95 = 20,9 s`) | **Atteint (moyenne / médiane)** |
-| **Audit manuel de fidélité** | `≥ 30` réponses : `≥ 85 %` fidèles, `0 %` erreur num. (`≤ 5 %` toléré), `≥ 90 %` prompt | À réaliser sur `reports/resultats_bruts_test.json` | **À faire** |
+| **Audit manuel de fidélité** | `≥ 30` réponses : `≥ 85 %` fidèles, `0 %` erreur num. (`≤ 5 %` toléré), `≥ 90 %` prompt | Exécuté sur `30` réponses test et `30` validation (`60,0 %` test / `63,3 %` val fidèles, `0 %` erreur num., `93,3 %` prompt ; `56,7 %` (`17/30`) avec l'avis de la juriste sur `10` fiches test dans `reports/audit_fidelite_test_30_juriste.csv` et `reports/audit_fidelite_juriste_bilan.md`, validation non encore relue) | **Non atteint (fidélité de fond)** |
 | **Essai utilisateurs** | `≥ 10` testeurs, `≥ 80 %` d'avis positifs | Prévu avec le prototype web léger | **À faire** |
 
 ### 5.2 Lecture du faux refus sans modifier le seuil du protocole
@@ -113,5 +146,4 @@ Le seuil pré-test de `≤ 10 %` reste intact dans `docs/protocole_evaluation.md
 
 1. **Limites principales :** couverture de recherche en registre `soutenu` (`50,0 %`), `13/60` articles absents du top-15 initial, tendance de la zone `doute` à refuser plutôt qu'à demander une précision (`1/6`), latence extrême (`P95 = 20,9 s`) liée au temps de réflexion adaptatif du LLM, et forte sensibilité des pourcentages sur les petites strates (`n = 6`, `9`, `15`).
 2. **Prochaines étapes :**
-   - **Audit manuel de fidélité :** évaluation sur au moins `30` réponses stratifiées tirées de `reports/resultats_bruts_test.json` (incluant `≥ 5` renvois externes et `≥ 10` doubles évaluations).
-   - **Prototype web léger et essai utilisateurs :** déploiement de l'interface adaptée PC et smartphone (avec mode dégradé local sans LLM) puis essai auprès d'au moins `10` testeurs externes.
+   - **Finalisation juridique et terrain :** les retours de la juriste sur `10` réponses du test (`Q001` à `Q044`) sont intégrés dans `reports/audit_fidelite_test_30_juriste.csv` et `reports/audit_fidelite_juriste_bilan.md` ; restent à intégrer `revue_juriste_270.csv`, sa relecture sur les renvois externes et sur la validation, ainsi que la collecte de vraies questions d'usagers et l'essai auprès d'au moins `10` testeurs externes sur le prototype web (`src/app/interface.py` et `src/app/api.py`).

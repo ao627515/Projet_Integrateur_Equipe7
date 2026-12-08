@@ -1,6 +1,6 @@
-"""Mesure du coût de la chaîne retenue (tâche A4 du J6), sur validation uniquement.
+"""Mesure des coûts d'inférence, mémoire et latence de la chaîne retenue sur validation.
 
-Ce module répond à la question « le gain vaut-il son coût ? » en mesurant :
+Ce module évalue la faisabilité opérationnelle en mesurant :
 - la taille des modèles sur disque ;
 - la mémoire vive utilisée ;
 - la latence (moyenne, médiane, P95, part au-delà de 10 s) ;
@@ -27,11 +27,18 @@ from pathlib import Path
 
 import numpy as np
 
-# Prix publics de l'API Anthropic, en dollars par million de jetons (prompts < 100 000 jetons).
+from src.common.constants import (
+    DEFAULT_CPU_REF_POWER_W,
+    DEFAULT_LATENCY_ALERT_MS,
+    NOTE_PUISSANCE_REFERENCE,
+)
+
+# Tarifs publics Anthropic en dollars par million de jetons (prompts < 100 000 jetons).
 PRIX_HAIKU_ENTREE_PAR_MILLION: float = 0.10
 PRIX_HAIKU_SORTIE_PAR_MILLION: float = 0.50
 
-SEUIL_LATENCE_MS: float = 10_000.0
+SEUIL_LATENCE_MS: float = DEFAULT_LATENCY_ALERT_MS
+PUISSANCE_CPU_REF_W: float = DEFAULT_CPU_REF_POWER_W
 
 # Licences relevées sur les fiches Hugging Face et PyPI (vérifiées le 03/12/2026).
 LICENCES: list[dict[str, str]] = [
@@ -49,7 +56,7 @@ LICENCES: list[dict[str, str]] = [
     },
     {
         "composant": "BM25 enrichi (code du dépôt)",
-        "licence": "code de l'équipe",
+        "licence": "interne (dépôt)",
         "usage_commercial": "oui",
         "execution": "locale",
     },
@@ -66,11 +73,6 @@ LICENCES: list[dict[str, str]] = [
         "execution": "service hébergé à l'étranger (réseau obligatoire)",
     },
 ]
-
-
-# ---------------------------------------------------------------------------
-# 1. Taille sur disque et mémoire vive
-# ---------------------------------------------------------------------------
 
 
 def taille_dossier_mo(dossier: Path) -> float:
@@ -102,11 +104,6 @@ def memoire_processus_mo() -> dict[str, float]:
     }
 
 
-# ---------------------------------------------------------------------------
-# 2. Latence
-# ---------------------------------------------------------------------------
-
-
 def resumer_latences(latences_ms: list[float], seuil_ms: float = SEUIL_LATENCE_MS) -> dict[str, float]:
     """Calcule la moyenne, la médiane, le P95 et la part des réponses au-delà du seuil."""
     if len(latences_ms) == 0:
@@ -126,11 +123,6 @@ def resumer_latences(latences_ms: list[float], seuil_ms: float = SEUIL_LATENCE_M
         "max_s": round(float(np.max(valeurs)) / 1000, 2),
         "part_au_dela_seuil_pct": round(100 * nb_lentes / len(latences_ms), 1),
     }
-
-
-# ---------------------------------------------------------------------------
-# 3. Coût de l'API
-# ---------------------------------------------------------------------------
 
 
 def cout_appel(
@@ -219,11 +211,6 @@ def lire_latences_llm_jsonl(chemin: Path) -> dict[str, float]:
     return latences
 
 
-# ---------------------------------------------------------------------------
-# 4. Mesure complète sur validation (lancée à la main sur le PC)
-# ---------------------------------------------------------------------------
-
-
 def decrire_materiel() -> dict[str, object]:
     """Décrit la machine de mesure (processeur, cœurs, mémoire, système)."""
     import psutil
@@ -235,6 +222,46 @@ def decrire_materiel() -> dict[str, object]:
         "ram_totale_go": round(psutil.virtual_memory().total / 1e9, 1),
         "systeme": f"{platform.system()} {platform.release()}",
         "python": platform.python_version(),
+    }
+
+
+def estimer_energie_wh(duree_s: float, puissance_w: float = PUISSANCE_CPU_REF_W) -> float:
+    """Estime la consommation électrique locale en Wh (puissance en W * durée en s / 3600)."""
+    if puissance_w < 0:
+        raise ValueError("La puissance électrique doit être positive ou nulle.")
+    return max(0.0, float(duree_s)) * float(puissance_w) / 3600.0
+
+
+def construire_estimation_energie(
+    duree_indexation_s: float,
+    latence_hybride_moy_s: float,
+    latence_complete_moy_s: float,
+    *,
+    puissance_w: float = PUISSANCE_CPU_REF_W,
+) -> dict[str, object]:
+    """Résume la consommation énergétique locale (indexation unique et recherche) sans inventer le coût serveur."""
+    idx_wh = estimer_energie_wh(duree_indexation_s, puissance_w)
+    hyb_1_wh = estimer_energie_wh(latence_hybride_moy_s, puissance_w)
+    comp_1_wh = estimer_energie_wh(latence_complete_moy_s, puissance_w)
+    ratio = (
+        round(latence_complete_moy_s / latence_hybride_moy_s, 1)
+        if latence_hybride_moy_s > 0
+        else None
+    )
+    return {
+        "puissance_reference_w": float(puissance_w),
+        "note_puissance": NOTE_PUISSANCE_REFERENCE,
+        "indexation_unique_wh": round(idx_wh, 2),
+        "hybride_sans_cross_encoder_mwh_par_question": round(hyb_1_wh * 1000.0, 2),
+        "hybride_sans_cross_encoder_wh_pour_100_questions": round(hyb_1_wh * 100.0, 2),
+        "chaine_complete_recherche_mwh_par_question": round(comp_1_wh * 1000.0, 2),
+        "chaine_complete_recherche_wh_pour_100_questions": round(comp_1_wh * 100.0, 2),
+        "ratio_chaine_vs_hybride": ratio,
+        "energie_serveur_llm_wh": None,
+        "note_serveur_llm": (
+            "Non mesurable localement pour un modèle hébergé à distance ; "
+            "les estimations ci-dessus couvrent uniquement l'exécution locale (indexation unique et recherche CPU)."
+        ),
     }
 
 
@@ -299,6 +326,8 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
         latences_recherche.append(latence_complete)
         identifiants.append(question.id)
 
+    resume_hybride = resumer_latences(latences_hybride)
+    resume_recherche = resumer_latences(latences_recherche)
     resultats = {
         "date_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "jeu": "validation.json",
@@ -308,8 +337,13 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
         "taille_modeles_disque_mo": taille_dossier_mo(EMBEDDING_CACHE_DIR),
         "ram_avant_chargement": ram_depart,
         "ram_apres_mesure": memoire_processus_mo(),
-        "latence_recherche_hybride_sans_cross_encoder": resumer_latences(latences_hybride),
-        "latence_recherche_seule": resumer_latences(latences_recherche),
+        "latence_recherche_hybride_sans_cross_encoder": resume_hybride,
+        "latence_recherche_seule": resume_recherche,
+        "estimation_energie_locale": construire_estimation_energie(
+            duree_indexation_s,
+            resume_hybride["moyenne_s"],
+            resume_recherche["moyenne_s"],
+        ),
         "licences": LICENCES,
     }
 
@@ -329,12 +363,12 @@ def mesurer_sur_validation(nb_questions: int, hors_ligne: bool, chemin_cache_llm
 
 def main() -> None:
     """Point d'entrée en ligne de commande."""
-    from src.common.paths import PROJECT_ROOT, REPORTS_DIR
+    from src.common.paths import REPORTS_DIR
 
     parseur = argparse.ArgumentParser(description="Mesure des coûts de la chaîne retenue (validation).")
     parseur.add_argument("--nb-questions", type=int, default=189)
     parseur.add_argument("--hors-ligne", action="store_true")
-    parseur.add_argument("--cache-llm", type=Path, default=PROJECT_ROOT / "stage2_validation_cache.jsonl")
+    parseur.add_argument("--cache-llm", type=Path, default=REPORTS_DIR / "stage2_validation_cache.jsonl")
     parseur.add_argument("--sortie", type=Path, default=None)
     arguments = parseur.parse_args()
 

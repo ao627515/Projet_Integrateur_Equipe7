@@ -1,10 +1,10 @@
-# Reconstitution réplicable de la génération multi-agents du jeu d'évaluation (270 questions)
+# Reconstitution réplicable de la génération cloisonnée du jeu d'évaluation (270 questions)
 
-**Objet :** Décrire de manière autonome, complète et réplicable l'architecture **Orchestrateur + 7 agents spécialisés (`Agent 0` à `Agent 6`)** qui a permis de passer d'un cadrage initial à **250 questions** à un jeu d'évaluation final de **270 questions** sur le Code du travail 2026 du Burkina Faso, puis d'en détailler les algorithmes exacts, les consignes d'isolation et les résultats vérifiés.
+**Objet :** Décrire de manière autonome, complète et réplicable la chaîne cloisonnée (**Coordinateur + 7 étapes spécialisées, Étapes 0 à 6**) qui a permis de passer d'un périmètre initial de **250 questions** à un jeu d'évaluation final de **270 questions** sur le Code du travail 2026 du Burkina Faso, puis d'en détailler les algorithmes exacts, les consignes d'isolation et les résultats vérifiés.
 
 ---
 
-## 1. Cadre juridique et passage de la conception initiale (`250 q.`) au pipeline orchestré (`270 q.`)
+## 1. Cadre juridique et passage de la conception initiale (`250 q.`) au pipeline cloisonné (`270 q.`)
 
 ### 1.1 Périmètre juridique source
 Toute référence, numéro d'article et valeur chiffrée provient exclusivement de deux documents PDF officiels :
@@ -14,8 +14,8 @@ Toute référence, numéro d'article et valeur chiffrée provient exclusivement 
 
 Les extractions antérieures non auditées (qui présentaient 96 articles sur 441 avec caractères corrompus `U+FFFD`, fusion de chapitres et collage d'articles) ainsi que les anciennes listes de questions rédigées texte sous les yeux ont été strictement exclues dès l'origine.
 
-### 1.2 Socle initial (`250 q.`) et extension orchestrée (`270 q.`)
-Le pipeline multi-agents part des **6 principes fondateurs** de la conception initiale à 250 questions et les étend pour éliminer les fuites entre jeux et outiller l'évaluation complète :
+### 1.2 Périmètre initial (`250 q.`) et extension cloisonnée (`270 q.`)
+Le pipeline cloisonné part des **6 principes directeurs** de la conception initiale à 250 questions et les étend pour éliminer les fuites entre jeux et outiller l'évaluation complète :
 
 1. **Isolation aveugle :** les rédacteurs de la part `aveugle` ne voient jamais les articles ni les titres de chapitres (évite le biais lexical favorisant **BM25**).
 2. **Étiquetage multi-articles :** distinction entre un `article_principal` et des `articles_complementaires` (35 % à 40 % visés) pour évaluer conjointement `Succès@5` et `Rappel@5`.
@@ -24,7 +24,7 @@ Le pipeline multi-agents part des **6 principes fondateurs** de la conception in
 5. **Vérité terrain outillée :** réponse de référence sourcée et liste explicite des nombres clés pour vérifier la fidélité des réponses générées.
 6. **Contrôles automatiques bloquants avant découpage :** vérification des effectifs, intégrité `1..441`, détection des fuites lexicales, anti-doublons et découpage stratifié unique (`random_state = 42`).
 
-| Dimension | Conception initiale (`250 q.`) | Spécification orchestrée (`270 q.`) |
+| Dimension | Conception initiale (`250 q.`) | Spécification cloisonnée (`270 q.`) |
 | :--- | :--- | :--- |
 | **Volume & strates** | `250` q. (`200` dans le champ + `50` hors champ) | **`270` q.** (`170` sans renvoi + `30` renvoi + `50` hors champ + **`20` `doute`**) |
 | **Origine (`aveugle` / `equipe`)** | `190` `aveugle` (76,0 %) / `60` `equipe` (24,0 %) | **`206` `aveugle` (76,3 %) / `64` `equipe` (23,7 %)** |
@@ -35,71 +35,71 @@ Le pipeline multi-agents part des **6 principes fondateurs** de la conception in
 
 ---
 
-## 2. Architecture Multi-Agents IA (`Orchestrateur` + `Agent 0` à `Agent 6`)
+## 2. Pipeline cloisonné par sessions (`Coordinateur` + `Étapes 0` à `6`)
 
 ### 2.1 Principe de cloisonnement par fenêtres de contexte
-Si un même agent IA lisait les 441 articles du Code puis rédigeait les questions, il reproduirait mécaniquement le vocabulaire juridique des articles (trigrammes exacts, intitulés de chapitres), biaisant l'évaluation comparative entre recherche lexicale (**BM25**) et recherche sémantique (**embeddings**).
+Si une même session lisait les 441 articles du Code puis rédigeait les questions, elle reproduirait mécaniquement le vocabulaire juridique des articles (trigrammes exacts, intitulés de chapitres), biaisant l'évaluation comparative entre recherche lexicale (**BM25**) et recherche sémantique (**embeddings**).
 
-L'**Orchestrateur** résout ce problème en exécutant chaque rôle critique dans un **sous-agent à fenêtre de contexte vierge** : chaque agent reçoit exclusivement les données JSON autorisées pour son rôle, sans accès aux artefacts cachés des autres agents.
+Le **Coordinateur** résout ce problème en exécutant chaque rôle critique dans une **session à fenêtre de contexte vierge** : chaque session reçoit exclusivement les données JSON autorisées pour son rôle, sans accès aux artefacts cachés des autres étapes.
 
 ```mermaid
 flowchart TD
-    ORCH["Orchestrateur (Coordinateur central et boucles de rejet)"]
-    A0["Agent 0 : Ingestion PDF, OCR local, diff et correctifs PNG"]
-    A1["Agent 1 : Plan maitre deterministe (seed=42) et Fiches de vie"]
-    A2["Agent 2 : Redacteurs aveugles (Populaire, Courant, Soutenu)"]
-    A5["Agent 5 : Controleur de naturel (Note /5 + Drapeau scolaire)"]
-    A3["Agent 3 : Annotateur juridique principal (Schema 26 champs)"]
-    A4["Agent 4 : Double annotateur independant (30 % = 81 fiches)"]
-    A6["Agent 6 : Moteur QA deterministe, BM25 et Splitter 70/30"]
-    JUR["Relecture juridique humaine 100 % (270/270 valide)"]
+    COORD["Coordinateur (Pilotage central et boucles de rejet)"]
+    E0["Etape 0 : Ingestion PDF, OCR local, diff et correctifs PNG"]
+    E1["Etape 1 : Plan maitre deterministe (seed=42) et Fiches de vie"]
+    E2["Etape 2 : Redacteurs aveugles (Populaire, Courant, Soutenu)"]
+    E5["Etape 5 : Controleur de naturel (Note /5 + Drapeau scolaire)"]
+    E3["Etape 3 : Annotateur juridique principal (Schema 26 champs)"]
+    E4["Etape 4 : Double annotateur independant (30 % = 81 fiches)"]
+    E6["Etape 6 : Moteur QA deterministe, BM25 et Splitter 70/30"]
+    JUR["Relecture juridique humaine (270 fiches + revue datee en cours)"]
     GEL["Jeu gele : Validation (189) et Test (81)"]
 
-    ORCH -->|"2 PDF bruts"| A0
-    A0 -->|"Corpus verifie (441 articles)"| ORCH
-    ORCH -->|"Corpus + Quotas"| A1
-    A1 -->|"Fiches de vie brutes sans jargon (lot par lot)"| A2
-    A1 -.->|"Table des cibles (cachee a A2 et A4)"| A3
-    A2 -->|"Questions redigees (lot par lot)"| A5
-    A5 -->|"Rejet si note <= 3/5 ou scolaire"| A2
-    A5 -->|"Questions validees"| A3
-    A2 -->|"Questions seules (pilote + 30 % stratifie)"| A4
-    A3 -->|"Fiches annotees (26 champs)"| A6
-    A4 -->|"Double codage independant (81 fiches)"| A6
-    A6 -->|"Alerte fuite lexicale / doublon / BM25 > 65 %"| ORCH
-    ORCH -.->|"Boucle corrective (reecriture + overlap)"| A1
-    A6 -->|"Tableau de revue (0 erreur bloquante)"| JUR
-    JUR -->|"100 % statut_relecture_juriste == valide"| A6
-    A6 -->|"Decoupage stratifie groupe (seed=42)"| GEL
+    COORD -->|"2 PDF bruts"| E0
+    E0 -->|"Corpus verifie (441 articles)"| COORD
+    COORD -->|"Corpus + Quotas"| E1
+    E1 -->|"Fiches de vie brutes sans jargon (lot par lot)"| E2
+    E1 -.->|"Table des cibles (cachee a E2 et E4)"| E3
+    E2 -->|"Questions redigees (lot par lot)"| E5
+    E5 -->|"Rejet si note <= 3/5 ou scolaire"| E2
+    E5 -->|"Questions validees"| E3
+    E2 -->|"Questions seules (pilote + 30 % stratifie)"| E4
+    E3 -->|"Fiches annotees (26 champs)"| E6
+    E4 -->|"Double codage independant (81 fiches)"| E6
+    E6 -->|"Alerte fuite lexicale / doublon / BM25 > 65 %"| COORD
+    COORD -.->|"Boucle corrective (reecriture + overlap)"| E1
+    E6 -->|"Tableau de revue (0 erreur bloquante)"| JUR
+    JUR -->|"statut_relecture_juriste == valide"| E6
+    E6 -->|"Decoupage stratifie groupe (seed=42)"| GEL
 ```
 
 ### 2.2 Matrice d'isolation des contextes
 
-| Agent | Rôle | Contexte autorisé (Voit) | Isolation stricte (Ne voit JAMAIS) | Sortie produite |
+| Étape | Rôle | Contexte autorisé (Voit) | Isolation stricte (Ne voit JAMAIS) | Sortie produite |
 | :--- | :--- | :--- | :--- | :--- |
-| **Orchestrateur** | Pilotage par phases, isolation des lots, boucles de rejet, fusion | Plans de lots, IDs, rapports QA, scripts déterministes | Ne rédige aucune question aveugle lui-même | Décisions d'orchestration, sélection de lots, assemblage final |
-| **Agent 0** | Extraction PDF, OCR local, comparaison, correctifs PNG | Les 2 PDF officiels bruts, 1 à 3 images PNG par passe | Anciennes extractions bruitées, anciennes listes de questions | Corpus vérifié de 441 articles (JSON/CSV/JSONL), table structurelle, rapport de divergences, correctifs visuels |
-| **Agent 1** | Planification des quotas et rédaction des scénarios bruts | Corpus vérifié, structure Titres/Chapitres, table des quotas | Questions finales rédigées par Agent 2 | Plan maître de 270 emplacements (8 lots), fiches de vie brutes, table cachée des cibles |
-| **Agent 2** | Rédaction à l'aveugle (3 profils : populaire, courant, soutenu) | **Uniquement** les fiches de vie d'un lot isolé | PDF, corpus des 441 articles, table des cibles, numéros d'articles, intitulés de chapitres | Questions rédigées (`id`, `persona`, `registre`, `forme`, `famille_id`, `question`) |
-| **Agent 5** | Contrôle de naturel linguistique | `question`, `persona`, `registre`, `forme` seuls | PDF, articles cibles, annotations juridiques | Verdict de naturel (`note_naturel /5`, `drapeau_scolaire`, `verdict`) |
-| **Agent 3** | Annotation juridique principale (`A3`) | Questions validées + cibles + textes des articles + PNG PDF | Annotations indépendantes d'Agent 4 | Fiches complètes au schéma normalisé à 26 champs |
-| **Agent 4** | Double annotation indépendante (`A4`, 30 % = `81` fiches) | Questions seules + moteur de recherche par regex sur le corpus | Table des cibles d'Agent 1 et fiches annotées d'Agent 3 | Annotations indépendantes (`statut_champ`, `comportement_attendu`, `renvoi_externe`, `article_principal`, `articles_complementaires`, `justification`) |
-| **Agent 6** | Contrôle qualité déterministe, BM25, accord et split | Jeu assemblé, corpus vérifié, annotations A4 | Verrouillage strict du jeu `Test` après gel | Rapport QA, métriques BM25 et accord A3/A4, export de relecture juridique, découpage `Validation`/`Test` avec SHA-256 |
+| **Coordinateur** | Pilotage par phases, isolation des lots, boucles de rejet, fusion | Plans de lots, IDs, rapports QA, scripts déterministes | Ne rédige aucune question aveugle lui-même | Décisions de pilotage, sélection de lots, assemblage final |
+| **Étape 0** | Extraction PDF, OCR local, comparaison, correctifs PNG | Les 2 PDF officiels bruts, 1 à 3 images PNG par passe | Anciennes extractions bruitées, anciennes listes de questions | Corpus vérifié de 441 articles (JSON/CSV/JSONL), table structurelle, rapport de divergences, correctifs visuels |
+| **Étape 1** | Planification des quotas et rédaction des scénarios bruts | Corpus vérifié, structure Titres/Chapitres, table des quotas | Questions finales rédigées à l'Étape 2 | Plan maître de 270 emplacements (8 lots), fiches de vie brutes, table cachée des cibles |
+| **Étape 2** | Rédaction à l'aveugle (3 profils : populaire, courant, soutenu) | **Uniquement** les fiches de vie d'un lot isolé | PDF, corpus des 441 articles, table des cibles, numéros d'articles, intitulés de chapitres | Questions rédigées (`id`, `persona`, `registre`, `forme`, `famille_id`, `question`) |
+| **Étape 5** | Contrôle de naturel linguistique | `question`, `persona`, `registre`, `forme` seuls | PDF, articles cibles, annotations juridiques | Verdict de naturel (`note_naturel /5`, `drapeau_scolaire`, `verdict`) |
+| **Étape 3** | Annotation juridique principale (`Annotateur A`) | Questions validées + cibles + textes des articles + PNG PDF | Annotations indépendantes de l'Annotateur B | Fiches complètes au schéma normalisé à 26 champs |
+| **Étape 4** | Double annotation indépendante (`Annotateur B`, 30 % = `81` fiches) | Questions seules + moteur de recherche par regex sur le corpus | Table des cibles (Étape 1) et fiches annotées (`Annotateur A`) | Annotations indépendantes (`statut_champ`, `comportement_attendu`, `renvoi_externe`, `article_principal`, `articles_complementaires`, `justification`) |
+| **Étape 6** | Contrôle qualité déterministe, BM25, accord et split | Jeu assemblé, corpus vérifié, annotations `Annotateur B` | Verrouillage strict du jeu `Test` après gel | Rapport QA, métriques BM25 et accord A/B, export de relecture juridique, découpage `Validation`/`Test` avec SHA-256 |
 
 ---
 
-## 3. Contrats système et fonctionnement détaillé du code de chaque agent
+## 3. Contrats système et fonctionnement détaillé de chaque étape
 
-### 3.1 Orchestrateur (Coordinateur central)
-1. **Séquencement bloquant :** lance **Agent 0** et bloque toute suite tant que les 441 articles ne passent pas les 5 tests d'intégrité corpus.
-2. **Pilotage avant masse :** lance **Agent 1**, exécute l'intégralité de la boucle sur le **pilote de 20 questions (`Lot 0`)**, et exige de **Agent 6** que le score `Succès@5` de BM25 hors registre soutenu reste `≤ 65 %` et l'accord inter-annotateurs `≥ 85 %` avant de débloquer les lots `1` à `7`.
-3. **Exécution par sessions vierges :** invoque **Agent 2** séparément pour chaque lot (`20` puis `36`×6 et `34` fiches) afin d'éviter toute convergence de style.
-4. **Boucles correctives :** réinjecte les items signalés en fuite lexicale ou destinés à la part `equipe` dans une boucle ciblée `Agent 1 → Agent 2 → Agent 3` (+ `Agent 4` sur les IDs en recouvrement), puis déclenche le gel final uniquement après validation humaine intégrale (`270/270`).
+### 3.1 Coordinateur (Pilotage central)
+1. **Séquencement bloquant :** lance l'**Étape 0** et bloque toute suite tant que les 441 articles ne passent pas les 5 tests d'intégrité corpus.
+2. **Pilotage avant masse :** lance l'**Étape 1**, exécute l'intégralité de la boucle sur le **pilote de 20 questions (`Lot 0`)**, et exige de l'**Étape 6** que le score `Succès@5` de BM25 hors registre soutenu reste `≤ 65 %` et l'accord inter-annotateurs `≥ 85 %` avant de débloquer les lots `1` à `7`.
+3. **Exécution par sessions vierges :** invoque l'**Étape 2** séparément pour chaque lot (`20` puis `36`×6 et `34` fiches) afin d'éviter toute convergence de style.
+4. **Boucles correctives :** réinjecte les items signalés en fuite lexicale ou destinés à la part `equipe` dans une boucle ciblée `Étape 1 → Étape 2 → Étape 3` (+ `Étape 4` sur les IDs en recouvrement), puis déclenche le gel final après marquage de l'état de validation (`270/270`).
 
-### 3.2 Agent 0 — Pipeline d'ingestion PDF, OCR local, comparaison et tests corpus
+### 3.2 Étape 0 : Pipeline d'ingestion PDF, OCR local, comparaison et tests corpus
 
 #### Logique logicielle implémentée
-Le pipeline d'ingestion fonctionne entièrement en local (aucun envoi de PDF volumineux vers une API externe, ce qui évite les échecs `HTTP 400`) et s'articule en 5 briques déterministes :
+Le pipeline d'ingestion fonctionne entièrement en local (aucun envoi de PDF volumineux vers une API externe, ce qui évite les échecs `HTTP 400`) et comprend 5 briques déterministes :
 
 1. **Extraction et mise en cache JSONL par page :**
    - Extrait la couche texte (ou exécute l'OCR local `RapidOCR` page par page, sur GPU CUDA ou CPU) des deux PDF officiels (`128` pages JO et `127` pages Scan), avec verrou de processus pour empêcher deux exécutions simultanées.
@@ -112,7 +112,7 @@ Le pipeline d'ingestion fonctionne entièrement en local (aucun envoi de PDF vol
 3. **Détection d'anomalies, comparaison croisée et fusion :**
    - Contrôle la continuité `1..N`, l'absence de doublons, l'absence de `U+FFFD`, l'absence de fusion de `CHAPITRE` ou `TITRE` à l'intérieur d'un article, la longueur minimale (`≥ 15` caractères) et les caractères hors norme.
    - Compare chaque article entre les deux PDF via `difflib.SequenceMatcher` sur texte normalisé (minuscules, sans accents, alphanumérique) et compare les listes de nombres extraits (`\b\d+(?:[.,]\d+)?\b`). Tout écart `< 0,90` de similarité ou divergence numérique est consigné.
-   - Fusionne en conservant la source JO comme base principale et en injectant depuis le PDF scanné les articles manquants ou corrompus (en alignant `titre` et `chapitre` sur l'article précédent si le Titre concorde).
+   - Fusionne en conservant la source JO comme base principale et en injectant depuis le PDF scanné les articles manquants ou corrompus (en reprenant `titre` et `chapitre` de l'article précédent si le Titre concorde).
 4. **Rendu PNG isolé et application des correctifs visuels persistants :**
    - Mode dédié rendant uniquement **1 à 3 pages PNG** ciblées à la fois pour inspection visuelle humaine/multimodale sans jamais modifier le corpus existant.
    - Après fusion, applique une table JSON persistante de correctifs vérifiés sur image (chaque entrée contient `{numero, texte, verified_on, reason}`) afin que toute régénération du parseur préserve les corrections manuelles.
@@ -123,7 +123,7 @@ Le pipeline d'ingestion fonctionne entièrement en local (aucun envoi de PDF vol
    - *Séquence de pages :* couverture continue de toutes les pages `5` à `128` du PDF JO principal.
    - *Validité référentielle :* 100 % des `article_principal` et `articles_complementaires` du jeu de 270 questions existent dans `1..441`.
 
-### 3.3 Agent 1 — Planification algorithmique (`seed=42`) et Fiches de vie brutes
+### 3.3 Étape 1 : Planification algorithmique (`seed=42`) et Fiches de vie brutes
 
 #### Algorithme déterministe du plan maître
 Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus vérifié des 441 articles et garantit mathématiquement l'ensemble des quotas cibles :
@@ -162,37 +162,37 @@ Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus 
    - `Lot 0` (pilote = `20` items) : la paire `FAM_01` + `9` autres `dans_le_champ__sans_renvoi` + `3` `dans_le_champ__renvoi` + `4` `hors_champ` + `2` `doute` ;
    - `Lots 1..6` : `36` items chacun ; `Lot 7` : `34` items.
 
-#### Consigne rédactionnelle d'Agent 1 (séparation fiches / cibles)
+#### Consigne rédactionnelle de l'Étape 1 (séparation fiches / cibles)
 > À partir de chaque emplacement du lot, produis deux structures strictement séparées :
 > 1. **Fiche de vie brute** : `{id, persona, registre, forme, longueur_cible, famille_id, faits_bruts, tournures_interdites}`. Rédige `faits_bruts` en langage concret du quotidien au Burkina Faso, **sans aucun terme juridique** ni numéro d'article ni nom de chapitre. Extrais de l'article cible `6` à `19` `tournures_interdites` (mots-clés légaux, délais chiffrés, numéros d'articles) que le rédacteur n'aura pas le droit d'utiliser.
 > 2. **Table cachée des cibles** : `{id, strate, renvoi_externe, article_principal, articles_complementaires}`, jamais exposée aux rédacteurs aveugles ni au double annotateur.
 
-### 3.4 Agent 2 — Rédacteurs aveugles (3 profils : `Populaire`, `Courant`, `Soutenu`)
+### 3.4 Étape 2 : Rédacteurs aveugles (3 profils : `Populaire`, `Courant`, `Soutenu`)
 - **Consigne système (session isolée par lot) :**
   > Tu ne reçois que les fiches de vie d'un seul lot et tu n'as accès ni au Code du travail ni aux articles cibles. Pour chaque fiche, incarne le `persona` demandé et rédige le champ `question` conformément au `registre`, à la `forme` et à la `longueur_cible` (`1_phrase` ≤ 20 mots, `2-3_phrases` 21–55 mots, `long` > 55 mots).
   > Interdictions absolues : employer une expression de `tournures_interdites`, citer un numéro d'article ou un intitulé de chapitre, ou rédiger un cas d'école artificiel. Utilise un ancrage local burkinabè sobre (boutique, atelier, chantier, Ouaga/Bobo), avec au plus 25 % de légères imperfections de frappe ou d'accord en `populaire`/`courant` (0 % en `soutenu`, jamais sur les chiffres).
 - **Format de sortie :** `{id, persona, registre, forme, famille_id, question}`.
 
-### 3.5 Agent 5 — Contrôleur de naturel
+### 3.5 Étape 5 : Contrôleur de naturel
 - **Consigne système (aucun accès aux articles ni aux cibles) :**
-  > En voyant uniquement `{id, persona, registre, forme, question}`, note le réalisme de 1 à 5 (« Une vraie personne de ce profil au Burkina Faso écrirait-elle ce message ? ») et pose `drapeau_scolaire: true` si la formulation sonne comme un exercice juridique ou trahit un jargon incohérent avec le persona. Toute note `≤ 3/5` ou `drapeau_scolaire: true` est renvoyée à Agent 2 pour réécriture.
+  > En voyant uniquement `{id, persona, registre, forme, question}`, note le réalisme de 1 à 5 (« Une vraie personne de ce profil au Burkina Faso écrirait-elle ce message ? ») et pose `drapeau_scolaire: true` si la formulation sonne comme un exercice juridique ou trahit un jargon incohérent avec le persona. Toute note `≤ 3/5` ou `drapeau_scolaire: true` est renvoyée à l'Étape 2 pour réécriture.
 - **Format de sortie :** `{id, note_naturel, drapeau_scolaire, verdict}`.
 
-### 3.6 Agent 3 — Annotateur juridique principal (`A3`)
+### 3.6 Étape 3 : Annotateur juridique principal (`Annotateur A`)
 - **Consigne système :**
-  > Reçois les questions validées, les extraits d'articles du corpus vérifié, les cibles d'Agent 1 et, pour tout chiffre clé, les pages PNG du PDF. Produis l'enregistrement complet au **schéma normalisé à 26 champs** avec `statut_relecture_juriste = "a_valider"` :
+  > Reçois les questions validées, les extraits d'articles du corpus vérifié, les cibles de l'Étape 1 et, pour tout chiffre clé, les pages PNG du PDF. Produis l'enregistrement complet au **schéma normalisé à 26 champs** avec `statut_relecture_juriste = "a_valider"` :
   > - *Identité & style :* `id`, `question`, `origine` (`"aveugle"` ou `"equipe"`), `statut_champ` (`"dans_le_champ"`, `"hors_champ"`, `"doute"`), `renvoi_externe` (`"oui"`, `"non"`, `"na"`), `strate`, `persona`, `registre`, `forme`, `type_question` (`factuelle_simple`, `multi_articles`, `fausse_premisse`, `hors_champ`, `doute`), `famille_id`, `difficulte` (`facile`, `moyenne`, `difficile`), `comportement_attendu` (`repondre`, `repondre_avec_renvoi`, `refuser_hors_champ`, `demander_clarification`).
   > - *Références juridiques :* `theme_titre`, `source_pdf`, `pages_pdf`, `article_principal` (`int` ou `null`), `articles_complementaires` (`list[int]`, $|R_i| \le 4$ cible, plafond `5`), `roles_articles_complementaires` (`{article, role, pages_pdf}` où `role ∈ {condition, forme, exception, sanction, renvoi, definition, procedure}`).
   > - *Vérité terrain :* `nombres_cles` (valeurs vérifiées sur PDF), `points_cles` (`{element, article, page_pdf}`), `variantes_acceptables`, `conditions_exceptions`, `erreurs_frequentes`, `reponse_reference` (terminée par `"Aide documentaire ne remplaçant ni un avocat ni un inspecteur du travail."`), `statut_relecture_juriste`.
   > Pour `hors_champ`, orienter vers l'institution adaptée (DGI, CNSS, Fonction publique, notaire/OHADA) sans citer d'article cible (`article_principal = null`). Pour `doute`, lister les informations manquantes et formuler 2 à 3 questions de clarification ciblées.
 
-### 3.7 Agent 4 — Double annotateur indépendant (`A4`, 30 % = `81` fiches)
-- **Isolation et outil de recherche autonome :** Agent 4 ne voit ni la table des cibles d'Agent 1 ni les fiches annotées d'Agent 3. Il interroge le corpus des 441 articles via un utilitaire de recherche en mémoire qui charge le corpus JSONL, indexe par `numero`, et expose deux modes de requête :
+### 3.7 Étape 4 : Double annotateur indépendant (`Annotateur B`, 30 % = `81` fiches)
+- **Isolation et outil de recherche autonome :** la session de double annotation ne voit ni la table des cibles de l'Étape 1 ni les fiches annotées par `Annotateur A`. Elle interroge le corpus des 441 articles via un utilitaire de recherche en mémoire qui charge le corpus JSONL, indexe par `numero`, et expose deux modes de requête :
   1. recherche par expression régulière insensible à la casse (`re.IGNORECASE`) sur `texte`, `chapitre` et `section` ;
   2. consultation directe de numéros d'articles donnés (`nums:a,b,c`) affichant `numero`, `titre`, `chapitre`, `section` et `texte`.
 - **Consigne & Format de sortie :** ré-annoter de façon indépendante `{id, statut_champ, comportement_attendu, renvoi_externe, article_principal, articles_complementaires, justification}`.
 
-### 3.8 Agent 6 — Moteur de contrôle qualité déterministe, métriques et découpage 70/30
+### 3.8 Étape 6 : Moteur de contrôle qualité déterministe, métriques et découpage 70/30
 
 #### Prétraitement lexical partagé
 1. Passage en minuscules et retrait des diacritiques français (`é/è/ê/ë → e`, `à/â/ä → a`, `î/ï → i`, `ô/ö → o`, `ù/û/ü → u`, `ç → c`, `œ → oe`).
@@ -222,24 +222,24 @@ Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus 
 
 ## 4. Déroulement chronologique réel et boucles correctives (Phases 0 à 7)
 
-1. **Phase 0–1 (`Agent 0`) — Ingestion et assainissement du corpus :**
+1. **Phase 0–1 (Étape 0) : Ingestion et assainissement du corpus :**
    - Double extraction OCR sur les `128` pages JO (`438` articles parsés, manquants `[114, 436, 437]`, `16` suspects) et les `127` pages scannées (`435` articles parsés, manquants `[1..6]`), mettant en évidence `70` divergences.
    - Vérification visuelle sur PNG isolés (`6` correctifs initiaux), puis passage à **`30` correctifs** après l'audit exploratoire ayant corrigé `61` anomalies résiduelles (`61 → 0`), validé par `5/5` tests unitaires verts.
-2. **Phase 2 (`Agent 1`) — Génération du plan maître (`seed = 42`) :**
+2. **Phase 2 (Étape 1) : Génération du plan maître (`seed = 42`) :**
    - Production des `270` emplacements répartis en `8` lots (`Lot 0` pilote = `20`, `Lots 1..6` = `36` chacun, `Lot 7` = `34`), avec `16` familles de paraphrases `FAM_01`..`FAM_16`, `16` personas et `10` formes.
 3. **Phase 3 (Pilote `Lot 0`, `Q001`–`Q020`, `n = 20`) :**
-   - Enchaînement `Agent 1 → Agent 2 → Agent 5 → Agent 3 + Agent 4 → Agent 6` sur `11` sans renvoi (dont `FAM_01`), `3` renvois, `4` hors champ, `2` doute (`6/14` multi-articles).
-   - **Agent 5 :** `20/20` questions notées `4` ou `5/5`, `0` drapeau scolaire.
-   - **Agent 6 :** `0` fuite lexicale, `0` doublon, `0` erreur ; **BM25 pilote `Succès@5 = 7,14 %` (`all`) et `0,0 %` (`non_soutenu`, `n=9 ≤ 65 %`)** ; **accord `Agent 3 vs Agent 4` = `95,0 %`**, Jaccard **`0,752`**. Pipeline validé pour la production complète.
+   - Enchaînement `Étape 1 → Étape 2 → Étape 5 → Étape 3 + Étape 4 → Étape 6` sur `11` sans renvoi (dont `FAM_01`), `3` renvois, `4` hors champ, `2` doute (`6/14` multi-articles).
+   - **Étape 5 :** `20/20` questions notées `4` ou `5/5`, `0` drapeau scolaire.
+   - **Étape 6 :** `0` fuite lexicale, `0` doublon, `0` erreur ; **BM25 pilote `Succès@5 = 7,14 %` (`all`) et `0,0 %` (`non_soutenu`, `n=9 ≤ 65 %`)** ; **accord `Annotateur A vs Annotateur B` = `95,0 %`**, Jaccard **`0,752`**. Pipeline validé pour la production complète.
 4. **Phase 4 (`Lots 1 à 7`, `Q021`–`Q270`, `n = 250`) :**
-   - Exécution en `7` sessions isolées `Agent 2` + annotation `Agent 3` par lot avec fourniture uniquement du contexte d'articles du lot.
-5. **Phase 5 (`Agent 4`, `n = 81`) — Double codage indépendant sur 30 % :**
-   - Échantillonnage de `61` questions hors pilote en deux tranches (`31` + `30`), annotées en aveugle via l'utilitaire de recherche regex, puis fusionnées avec les `20` annotations `A4` du pilote (`81` items au total).
+   - Exécution en `7` sessions isolées Étape 2 + annotation Étape 3 par lot avec fourniture uniquement du contexte d'articles du lot.
+5. **Phase 5 (Étape 4, `n = 81`) : Double codage indépendant sur 30 % :**
+   - Échantillonnage de `61` questions hors pilote en deux tranches (`31` + `30`), annotées en aveugle via l'utilitaire de recherche regex, puis fusionnées avec les `20` annotations `Annotateur B` du pilote (`81` items au total).
 6. **Phase 6 (Passe `equipe` `64 q.` + boucle de rejet `Q069`) :**
-   - **Rééquilibrage `206 aveugle / 64 equipe` :** sélection stratifiée de `64` identifiants en deux tranches de `32` (`43` sans renvoi, `7` renvoi, `10` hors champ, `4` doute ; `26` populaire, `26` courant, `12` soutenu), archivage des versions initiales, réécriture interne sans recopie, ré-annotation `A3`, et ré-annotation `A4` en aveugle sur les `14` identifiants en recouvrement (`Q003, Q006, Q009, Q010, Q011, Q013, Q068, Q078, Q083, Q089, Q196, Q215, Q234, Q235`).
-   - **Boucle corrective anti-fuite sur `Q069` :** détection par `Agent 6` d'une fuite lexicale → retour à `Agent 1` qui enrichit la liste des mots interdits (`heures`, `effectuées`, `au-delà`, `durée`, `heures effectuées`, `durée légale`) → reformulation par `Agent 2` → mise à jour `Agent 3` → `Fuites = 0`.
-7. **Phase 7 (`Agent 6` + Relecture juridique + Gel `70/30`) :**
-   - Export du tableau de relecture juriste, validation complète des **270/270** fiches (`statut_relecture_juriste == "valide"` par `SOULAMA Grace Hope`), puis exécution du découpage bloqué `70/30` (`random_state = 42`) figeant `Validation` (`189`) et `Test` (`81`) sans aucune famille partagée.
+   - **Rééquilibrage `206 aveugle / 64 equipe` :** sélection stratifiée de `64` identifiants en deux tranches de `32` (`43` sans renvoi, `7` renvoi, `10` hors champ, `4` doute ; `26` populaire, `26` courant, `12` soutenu), archivage des versions initiales, réécriture interne sans recopie, ré-annotation `Annotateur A`, et ré-annotation `Annotateur B` en aveugle sur les `14` identifiants en recouvrement (`Q003, Q006, Q009, Q010, Q011, Q013, Q068, Q078, Q083, Q089, Q196, Q215, Q234, Q235`).
+   - **Boucle corrective anti-fuite sur `Q069` :** détection par l'Étape 6 d'une fuite lexicale → retour à l'Étape 1 qui enrichit la liste des mots interdits (`heures`, `effectuées`, `au-delà`, `durée`, `heures effectuées`, `durée légale`) → reformulation par l'Étape 2 → mise à jour Étape 3 → `Fuites = 0`.
+7. **Phase 7 (Étape 6 + Relecture juridique + Gel `70/30`) :**
+   - Export du tableau de relecture juriste (`data/processed/revue_juriste_270.csv`), marquage des `270/270` fiches à `"valide"` dans `jeu_evaluation_270.json` *(l'intégration des observations datées de `SOULAMA Grace Hope` dans `revue_juriste_270.csv` reste en attente)*, puis exécution du découpage bloqué `70/30` (`random_state = 42`) figeant `Validation` (`189`) et `Test` (`81`) sans aucune famille partagée.
 
 ---
 
@@ -256,17 +256,17 @@ Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus 
 
 ### 5.2 Distributions, couverture et métriques QA finales
 - **Registres :** `populaire = 122` (45,2 %), `courant = 94` (34,8 %), `soutenu = 54` (20,0 %).
-- **Multi-articles (`dans_le_champ`) :** **`94/200` (47,0 %)** — `49/140` (35,0 %) en `Validation` et `45/60` (75,0 %) en `Test` *(cible ≥ 80, plancher bloquant ≥ 76)*.
+- **Multi-articles (`dans_le_champ`) :** **`94/200` (47,0 %)**, soit `49/140` (35,0 %) en `Validation` et `45/60` (75,0 %) en `Test` *(cible ≥ 80, plancher bloquant ≥ 76)*.
 - **Types de questions :** `multi_articles` (`94`), `factuelle_simple` (`84`), `hors_champ` (`50`), `fausse_premisse` (`22`), `doute` (`20`).
 - **Difficultés :** `facile` (`116`), `moyenne` (`108`), `difficile` (`46`).
 - **Formes (plafond ≤ 25 %) :** `recit_situation` (48 = 17,8 %), `directe_courte` (38), `doute_droit` (27), `plainte_colere` (24), `inquietude` (24), `multi_questions` (22), `fausse_croyance` (22), `sujet_implicite` (22), `vague_incomplet` (22), `style_sms` (21).
 - **Couverture corpus (`dans_le_champ`) :** `10/10` Titres couverts (`T3`: 55, `T4`: 49, `T7`: 23, `T2`: 17, `T5`: 17, `T6`: 15, `T1`: 10, `T8`: 8, `T9`: 3, `T10`: 3), `182` articles principaux distincts, **`239/441` articles distincts dans $R_i$ (`54,2 % ≥ 45 %`)**.
 - **Familles de paraphrases :** `16` familles de `2` items (`32` items), `0` famille partagée entre `Validation` et `Test`.
 - **Contrôles QA :** `0` erreur bloquante, `0` fuite lexicale, `0` doublon, `0` PII.
-- **BM25 (`Agent 6`, top-5) :**
+- **BM25 (Étape 6, top-5) :**
   - avant les 24 correctifs visuels additionnels post-exploration : `Succès@5 = 14,5 %` / `Rappel@5 = 13,42 %` (`all`, `n=200`) et `10,83 %` / `9,98 %` (`non_soutenu`, `n=157`) ;
   - sur le corpus final à `30` correctifs visuels : `Succès@5 = 14,5 %` / `Rappel@5 = 13,92 %` (`all`, `n=200`) et `10,83 %` / `10,62 %` (`non_soutenu`, `n=157`).
-- **Accord inter-annotateurs (`Agent 3` vs `Agent 4`, `n=81`) :** **`87,65 %`** sur `article_principal` (seuil `≥ 85 %`), Jaccard moyen **`0,716`** (seuil `≥ 0,60`).
+- **Accord inter-annotateurs (`Annotateur A` vs `Annotateur B`, `n=81`) :** **`87,65 %`** sur `article_principal` (seuil `≥ 85 %`), Jaccard moyen **`0,716`** (seuil `≥ 0,60`).
 
 ### 5.3 Empreintes SHA-256 de contrôle des livrables gelés
 | Artefact | Empreinte SHA-256 attendue |
@@ -282,9 +282,9 @@ Le générateur de plan utilise exclusivement `random.Random(42)` sur le corpus 
 
 Pour reproduire exactement ce pipeline dans un environnement vierge et obtenir des résultats identiques :
 
-1. **Reconstituer le corpus (`Agent 0`) :** exécuter l'extraction locale `RapidOCR` sur les deux PDF officiels, appliquer le nettoyage structurel par regex et les 30 correctifs visuels vérifiés sur PNG, puis valider les 5 assertions d'intégrité (`1..441` continu, identité JSON/CSV, propreté Unicode/typographique, pages `5..128`).
-2. **Générer le plan maître (`Agent 1`, étape déterministe) :** exécuter l'algorithme de planification avec `random.Random(42)` sur le corpus des 441 articles en conservant exactement les tables `TITRE_QUOTAS`, `HC_DOMAINS`, `PERSONAS_QUOTAS`, `NON_DOUTE_FORMES`, `long_pool`, les 16 familles `FAM_01`..`FAM_16` et le découpage `20 + 6×36 + 34`.
-3. **Exécuter le pilote (`Lot 0`, `n=20`) sous isolation :** produire les 20 fiches de vie sans jargon ni numéro d'article, faire rédiger les questions par `Agent 2` (fenêtre vierge), filtrer par `Agent 5` (naturalité `≥ 4/5`), annoter en parallèle par `Agent 3` et `Agent 4` (sans partage entre eux), puis vérifier avec `Agent 6` que `BM25 non_soutenu ≤ 65 %` et `accord ≥ 85 %`.
-4. **Produire les `Lots 1..7` et la double annotation (`n=81`) :** ouvrir une session `Agent 2` isolée par lot, faire annoter par `Agent 3` au schéma 26 champs, puis faire ré-annoter `61` questions stratifiées par `Agent 4` (`20 + 61 = 81`) via la recherche regex corpus.
-5. **Appliquer la passe `equipe` (`64` q.) et les boucles anti-fuite :** réécrire les 64 items `equipe` selon la stratification exacte (`43/7/10/4` et `26/26/12`), mettre à jour `Agent 4` sur les `14` items en recouvrement, et relancer `Agent 6` jusqu'à obtenir `0` fuite lexicale, `0` doublon TF-IDF et `0` PII.
-6. **Valider et geler (`Agent 6`) :** soumettre les 270 fiches à relecture juridique (`statut_relecture_juriste == "valide"` à 100 %), puis exécuter le découpage déterministe stratifié sur `(strate, origine)` et groupé par `famille_id` avec `random_state = 42` et vérifier l'identité des empreintes SHA-256.
+1. **Reconstituer le corpus (Étape 0) :** exécuter l'extraction locale `RapidOCR` sur les deux PDF officiels, appliquer le nettoyage structurel par regex et les 30 correctifs visuels vérifiés sur PNG, puis valider les 5 assertions d'intégrité (`1..441` continu, identité JSON/CSV, propreté Unicode/typographique, pages `5..128`).
+2. **Générer le plan maître (Étape 1, script déterministe) :** exécuter l'algorithme de planification avec `random.Random(42)` sur le corpus des 441 articles en conservant exactement les tables `TITRE_QUOTAS`, `HC_DOMAINS`, `PERSONAS_QUOTAS`, `NON_DOUTE_FORMES`, `long_pool`, les 16 familles `FAM_01`..`FAM_16` et le découpage `20 + 6×36 + 34`.
+3. **Exécuter le pilote (`Lot 0`, `n=20`) sous isolation :** produire les 20 fiches de vie sans jargon ni numéro d'article, faire rédiger les questions à l'Étape 2 (session vierge), filtrer à l'Étape 5 (naturalité `≥ 4/5`), annoter en parallèle aux Étapes 3 et 4 (sans partage entre elles), puis vérifier à l'Étape 6 que `BM25 non_soutenu ≤ 65 %` et `accord ≥ 85 %`.
+4. **Produire les `Lots 1..7` et la double annotation (`n=81`) :** ouvrir une session isolée par lot pour l'Étape 2, faire annoter à l'Étape 3 au schéma 26 champs, puis faire ré-annoter `61` questions stratifiées à l'Étape 4 (`20 + 61 = 81`) via la recherche regex corpus.
+5. **Appliquer la passe `equipe` (`64` q.) et les boucles anti-fuite :** réécrire les 64 items `equipe` selon la stratification exacte (`43/7/10/4` et `26/26/12`), mettre à jour `Annotateur B` sur les `14` items en recouvrement, et relancer l'Étape 6 jusqu'à obtenir `0` fuite lexicale, `0` doublon TF-IDF et `0` PII.
+6. **Valider et geler (Étape 6) :** soumettre les 270 fiches à relecture juridique (`statut_relecture_juriste == "valide"` à 100 %, avec intégration des observations datées en attente dans `revue_juriste_270.csv`), puis exécuter le découpage déterministe stratifié sur `(strate, origine)` et groupé par `famille_id` avec `random_state = 42` et vérifier l'identité des empreintes SHA-256.

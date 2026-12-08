@@ -43,6 +43,7 @@ from src.common.paths import (
 )
 from src.retrieval.benchmark_catalog import (
     E5_LARGE_MODEL_ID,
+    E5_SMALL_MODEL_ID,
     JINA_RERANKER_ID,
     METHODOLOGICAL_JUSTIFICATION,
     MINILM_MODEL_ID,
@@ -435,6 +436,8 @@ def _build_system_result(
         latence_mediane_ms=float(timing["latence_mediane_ms"]), latence_p95_ms=float(timing["latence_p95_ms"]),
         latence_max_ms=float(timing["latence_max_ms"]), part_gt_10s_pct=float(timing["part_gt_10s_pct"]),
         pretraitement=card.pretraitement, source_citation=card.source_citation, notes=card.notes,
+        donnees_entrainement=card.donnees_entrainement, parametres=card.parametres,
+        version_legere=card.version_legere, model_card_url=card.model_card_url,
     )
 
 
@@ -553,6 +556,7 @@ __all__ = [
     "DEFAULT_WARMUP_DOCS",
     "DEFAULT_WARMUP_QUERIES",
     "E5_LARGE_MODEL_ID",
+    "E5_SMALL_MODEL_ID",
     "EmbeddingBenchmarkConfig",
     "JINA_RERANKER_ID",
     "METHODOLOGICAL_JUSTIFICATION",

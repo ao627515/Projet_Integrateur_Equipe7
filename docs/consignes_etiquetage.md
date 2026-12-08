@@ -42,9 +42,9 @@ Le classement repose sur deux attributs combinés dans `strate` et associés au 
 
 ## 3. Traçabilité de l'origine (`origine`), double codage et schéma normalisé
 
-Pour éviter le biais lexical qui favorise artificiellement la recherche par mots-clés (**BM25**), chaque question renseigne obligatoirement **`origine`** :
-- **`aveugle`** (**`206` questions = `76,3 % ≥ 75 %`**, indicateur principal) : formulée avec le langage du quotidien sans accès au texte de loi, puis annotée et vérifiée ;
-- **`equipe`** (**`64` questions = `23,7 %`**, indicateur secondaire) : rédigée en interne par nos trois contributeurs (un data analyst et deux développeurs comptant deux à trois ans maximum d'expérience en entreprise), sans reprise d'anciennes listes de questions rédigées texte sous les yeux et soumise aux mêmes contrôles anti-fuite lexicale.
+Pour éviter le biais lexical qui favorise artificiellement la recherche par mots-clés (**BM25**), chaque question renseigne obligatoirement **`origine`** (`aveugle` : `206` questions = `76,3 % ≥ 75 %` ; `equipe` : `64` questions = `23,7 %`).
+
+> **Mise à jour du 04/12/2026 :** les définitions ci-dessus décrivent la cible initiale de collecte. En pratique, le formulaire anonyme n'ayant fourni aucune question exploitable, l'ensemble des `270` questions (`206` initialement marquées `aveugle` et `64` `equipe`) a été produit par génération synthétique avec Google Gemini en étapes séparées (sans accès direct au Code lors de la rédaction, avec contrôles anti-fuite lexicale), puis relu par nos contributeurs et soumis à validation juridique (`data/processed/origine_questions.csv` les réétiquette `generee_ia_relue`). Voir `docs/origine_questions_evaluation.md`.
 
 **Double annotation indépendante :** 30 % stratifié du jeu (**81 fiches**) est ré-annoté en aveugle pour vérifier la fiabilité de l'étiquetage (accord minimum sur `article_principal` ≥ 85 %, Jaccard moyen sur $R_i \ge 0{,}60$).
 

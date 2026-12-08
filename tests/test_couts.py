@@ -1,4 +1,4 @@
-"""Tests de la mesure des coûts (A4), sur données fictives : aucun modèle n'est chargé."""
+"""Tests de la mesure des coûts, sur données fictives : aucun modèle n'est chargé."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import unittest
 from pathlib import Path
 
 from src.evaluation.couts import (
+    construire_estimation_energie,
     cout_appel,
     cout_pour_n_questions,
+    estimer_energie_wh,
     lire_jetons_jsonl,
     lire_latences_llm_jsonl,
     memoire_processus_mo,
@@ -53,7 +55,7 @@ class TestCoutApi(unittest.TestCase):
         self.assertAlmostEqual(cout_appel(1_000_000, 1_000_000), 0.60)
 
     def test_retrouve_le_cout_du_j5(self) -> None:
-        # Totaux du passage unique J5 : 68 appels sur 81 questions, 0,0621 $.
+        # Totaux du passage unique sur test : 68 appels sur 81 questions, 0,0621 $.
         jetons = [(162_104, 91_799)] + [(0, 0)] * 80
         resultat = cout_pour_n_questions(jetons, n=100)
         self.assertAlmostEqual(resultat["cout_observe_dollars"], 0.0621, places=4)
@@ -119,6 +121,22 @@ class TestDisqueEtMemoire(unittest.TestCase):
         memoire = memoire_processus_mo()
         self.assertGreater(memoire["ram_actuelle_mo"], 0)
         self.assertGreaterEqual(memoire["ram_pic_mo"], memoire["ram_actuelle_mo"])
+
+
+class TestEnergieLocale(unittest.TestCase):
+    def test_estimer_energie_wh_et_resume(self) -> None:
+        self.assertAlmostEqual(estimer_energie_wh(3600.0, puissance_w=45.0), 45.0)
+        with self.assertRaises(ValueError):
+            estimer_energie_wh(10.0, puissance_w=-1.0)
+
+        resume = construire_estimation_energie(782.7, 0.64, 13.92)
+        self.assertEqual(resume["puissance_reference_w"], 45.0)
+        self.assertIn("non mesurée", resume["note_puissance"])
+        self.assertAlmostEqual(resume["indexation_unique_wh"], 9.78, places=2)
+        self.assertAlmostEqual(resume["hybride_sans_cross_encoder_mwh_par_question"], 8.0, places=2)
+        self.assertAlmostEqual(resume["chaine_complete_recherche_mwh_par_question"], 174.0, places=2)
+        self.assertAlmostEqual(resume["ratio_chaine_vs_hybride"], 21.8, places=1)
+        self.assertIsNone(resume["energie_serveur_llm_wh"])
 
 
 if __name__ == "__main__":

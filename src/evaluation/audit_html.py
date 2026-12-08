@@ -1,4 +1,4 @@
-"""Génère une interface HTML autonome, sobre et hors ligne pour annoter les CSV d'audit B4."""
+"""Génère une interface HTML autonome, sobre et hors ligne pour annoter les CSV d'audit de fidélité."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Audit de fidélité B4 — __FILE_NAME__</title>
+<title>Audit de fidélité : __FILE_NAME__</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -160,7 +160,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 <div class="container">
   <div class="bar">
     <div class="bar-group">
-      <h1>Audit de fidélité B4</h1>
+      <h1>Audit de fidélité</h1>
       <span class="muted">(__FILE_NAME__)</span>
     </div>
     <div class="bar-group">
@@ -344,8 +344,8 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     if (state.role === "juriste") {
       document.getElementById("formHeading").textContent = "Relecture juriste (" + row.id + ")";
       const existing = [
-        "<strong>Annot 1 (Alexis) :</strong> " + esc(row.verdict_fidelite_annot1 || "-") + (row.commentaire_annot1 ? " — " + esc(row.commentaire_annot1) : ""),
-        "<strong>Annot 2 (Faridatou) :</strong> " + esc(row.verdict_fidelite_annot2 || "-") + (row.commentaire_annot2 ? " — " + esc(row.commentaire_annot2) : "")
+        "<strong>Annot 1 (Alexis) :</strong> " + esc(row.verdict_fidelite_annot1 || "-") + (row.commentaire_annot1 ? " : " + esc(row.commentaire_annot1) : ""),
+        "<strong>Annot 2 (Faridatou) :</strong> " + esc(row.verdict_fidelite_annot2 || "-") + (row.commentaire_annot2 ? " : " + esc(row.commentaire_annot2) : "")
       ].join("<br>");
       form.innerHTML =
         '<div class="muted" style="margin-bottom:8px;">' + existing + '</div>' +
@@ -361,7 +361,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 
     const s = state.role;
     const roleLabel = s === "annot1" ? "Alexis (annot1)" : "Faridatou (annot2)";
-    document.getElementById("formHeading").textContent = "Évaluation manuelle — " + roleLabel + " (" + row.id + ")";
+    document.getElementById("formHeading").textContent = "Évaluation manuelle : " + roleLabel + " (" + row.id + ")";
 
     const vKey = "verdict_fidelite_" + s;
     const nKey = "nombres_exacts_" + s;

@@ -56,6 +56,8 @@ class ValidationQuestionDTO(BaseModel):
     statut_champ: Literal["dans_le_champ", "hors_champ", "doute"]
     renvoi_externe: Literal["oui", "non", "na"]
     strate: str = Field(min_length=1)
+    type_question: str | None = None
+    registre: str | None = None
     famille_id: str | None = None
     article_principal: int | None = Field(default=None, ge=1)
     articles_complementaires: list[int] = Field(default_factory=list)

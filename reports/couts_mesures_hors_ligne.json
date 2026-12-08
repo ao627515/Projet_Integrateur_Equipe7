@@ -51,7 +51,7 @@
     },
     {
       "composant": "BM25 enrichi (code du dépôt)",
-      "licence": "code de l'équipe",
+      "licence": "interne (dépôt)",
       "usage_commercial": "oui",
       "execution": "locale"
     },
@@ -80,9 +80,21 @@
     "nb_questions_observees": 189,
     "nb_appels_llm": 158,
     "part_questions_envoyees_llm_pct": 83.6,
-    "jetons_entree_moyens_par_appel": 1457.0,
-    "jetons_sortie_moyens_par_appel": 367.0,
-    "cout_observe_dollars": 0.052,
-    "cout_pour_100_questions_dollars": 0.0275
+    "jetons_entree_moyens_par_appel": 2398.0,
+    "jetons_sortie_moyens_par_appel": 1281.0,
+    "cout_observe_dollars": 0.1391,
+    "cout_pour_100_questions_dollars": 0.0736
+  },
+  "estimation_energie_locale": {
+    "puissance_reference_w": 45.0,
+    "note_puissance": "Hypothèse de 45 W pour un ordinateur portable ordinaire, non mesurée sur la machine utilisée pour les tests.",
+    "indexation_unique_wh": 9.78,
+    "hybride_sans_cross_encoder_mwh_par_question": 8.0,
+    "hybride_sans_cross_encoder_wh_pour_100_questions": 0.8,
+    "chaine_complete_recherche_mwh_par_question": 174.0,
+    "chaine_complete_recherche_wh_pour_100_questions": 17.4,
+    "ratio_chaine_vs_hybride": 21.8,
+    "energie_serveur_llm_wh": null,
+    "note_serveur_llm": "Non mesurable localement pour un modèle hébergé à distance ; les estimations ci-dessus couvrent uniquement l'exécution locale (indexation unique et recherche CPU)."
   }
 }
