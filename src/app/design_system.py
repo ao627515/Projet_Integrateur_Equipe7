@@ -19,7 +19,7 @@ PALETTE: dict[str, str] = {
 }
 
 LAYOUT: dict[str, int] = {
-    "max_width_px": 860,
+    "max_width_px": 1360,
     "mobile_breakpoint_px": 640,
     "radius_px": 6,
 }
@@ -118,56 +118,73 @@ header[data-testid="stHeader"] {{
     background-color: {PALETTE['bg_page']};
     border-bottom: 1px solid {PALETTE['border_subtle']};
 }}
+[data-testid="stAppDeployButton"],
+.stAppDeployButton {{
+    display: none !important;
+}}
 .stApp {{
     background-color: {PALETTE['bg_page']};
     color: {PALETTE['text_primary']};
 }}
 .block-container {{
     max-width: {max_w}px;
-    padding-top: 2.2rem;
-    padding-bottom: 2.5rem;
+    padding-top: 1.05rem;
+    padding-bottom: 1.15rem;
 }}
 .app-header {{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem 1.25rem;
     border-bottom: 2px solid {PALETTE['border_subtle']};
-    padding-bottom: 0.75rem;
-    margin-bottom: 0.9rem;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.55rem;
 }}
 .app-title {{
     margin: 0;
-    font-size: 1.85rem;
+    font-size: 1.45rem;
     font-weight: 700;
     color: {PALETTE['text_primary']};
-    line-height: 1.25;
+    line-height: 1.2;
 }}
 .app-subtitle {{
-    margin: 0.25rem 0 0 0;
-    font-size: 0.96rem;
+    margin: 0;
+    font-size: 0.88rem;
     color: {PALETTE['text_secondary']};
+}}
+.app-meta-inline {{
+    font-size: 0.79rem;
+    color: {PALETTE['text_secondary']};
+    margin-bottom: 0.5rem;
 }}
 .app-meta-bar {{
     background: {PALETTE['bg_surface']};
     border: 1px solid {PALETTE['border']};
     border-radius: {rad}px;
-    padding: 0.6rem 0.9rem;
-    font-size: 0.86rem;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.82rem;
     color: {PALETTE['text_secondary']};
-    margin-bottom: 1rem;
+    margin-bottom: 0.65rem;
 }}
 [data-testid="stWidgetLabel"] p,
 [data-testid="stRadio"] label p,
 [data-testid="stMarkdownContainer"] p {{
     color: {PALETTE['text_primary']};
 }}
-[data-testid="stTextArea"] textarea {{
+[data-testid="stTextArea"] textarea,
+[data-testid="stTextInput"] input {{
     background-color: {PALETTE['bg_surface']} !important;
     color: {PALETTE['text_primary']} !important;
     border: 1px solid {PALETTE['border']} !important;
     border-radius: {rad}px !important;
 }}
-[data-testid="stTextArea"] textarea::placeholder {{
+[data-testid="stTextArea"] textarea::placeholder,
+[data-testid="stTextInput"] input::placeholder {{
     color: {PALETTE['text_placeholder']} !important;
 }}
-[data-testid="stTextArea"] textarea:focus {{
+[data-testid="stTextArea"] textarea:focus,
+[data-testid="stTextInput"] input:focus {{
     border-color: {PALETTE['accent']} !important;
     box-shadow: 0 0 0 1px {PALETTE['accent']} !important;
 }}
@@ -254,39 +271,69 @@ button[data-testid="stBaseButton-secondary"]:hover [data-testid="stMarkdownConta
 .app-badges-row {{
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.45rem;
     align-items: center;
-    margin: 0.65rem 0 0.9rem 0;
+    margin: 0.25rem 0 0.55rem 0;
 }}
 .app-badge {{
     display: inline-block;
-    padding: 0.25rem 0.65rem;
+    padding: 0.2rem 0.55rem;
     border-radius: 4px;
-    font-size: 0.84rem;
+    font-size: 0.81rem;
     font-weight: 600;
 }}
 .app-latency {{
     color: {PALETTE['text_secondary']};
-    font-size: 0.84rem;
+    font-size: 0.81rem;
 }}
 .app-answer-box {{
     background: {PALETTE['bg_surface']};
     border: 1px solid {PALETTE['border']};
     border-left: 4px solid {PALETTE['accent']};
     border-radius: {rad}px;
-    padding: 1rem 1.15rem;
+    padding: 0.8rem 1rem;
     color: {PALETTE['text_primary']};
-    line-height: 1.6;
-    margin-bottom: 1rem;
+    line-height: 1.5;
+    font-size: 0.94rem;
+    max-height: 390px;
+    overflow-y: auto;
+    margin-bottom: 0.65rem;
+}}
+.app-section-title {{
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: {PALETTE['text_primary']};
+    margin: 0.25rem 0 0.45rem 0;
+}}
+.app-article-card {{
+    background: {PALETTE['bg_surface']};
+    border: 1px solid {PALETTE['border']};
+    border-radius: {rad}px;
+    padding: 0.8rem 0.95rem;
+    max-height: 365px;
+    overflow-y: auto;
+}}
+.app-article-meta {{
+    font-size: 0.79rem;
+    color: {PALETTE['text_secondary']};
+    border-bottom: 1px solid {PALETTE['border_subtle']};
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.55rem;
+}}
+.app-article-text {{
+    font-size: 0.90rem;
+    line-height: 1.52;
+    color: {PALETTE['text_primary']};
+    white-space: pre-wrap;
 }}
 .app-disclaimer {{
     background: {PALETTE['bg_subtle']};
     border: 1px solid {PALETTE['border']};
     border-radius: {rad}px;
-    padding: 0.7rem 0.9rem;
-    font-size: 0.84rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.79rem;
     color: {PALETTE['text_secondary']};
-    margin-top: 1.25rem;
+    margin: 0 0 0.55rem 0;
 }}
 @media (max-width: {bp}px) {{
     .block-container {{

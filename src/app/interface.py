@@ -68,7 +68,7 @@ def _set_example_question(text: str) -> None:
     st.session_state["question_input"] = text
 
 
-def _render_health_bar(health: HealthResponseDTO, backend_label: str) -> None:
+def _render_sidebar_health(health: HealthResponseDTO, backend_label: str) -> None:
     meta = health.model_metadata
     profile = html.escape(health.profile_name)
     emb = html.escape(str(meta.get("embedding_model") or "BM25 uniquement"))
@@ -79,19 +79,54 @@ def _render_health_bar(health: HealthResponseDTO, backend_label: str) -> None:
         if health.llm_ready
         else "Mode articles seuls (sans clé API)"
     )
+    with st.sidebar:
+        st.markdown("### Paramètres système")
+        st.markdown(
+            '<div class="app-meta-bar">'
+            f"<strong>Profil :</strong> {profile}<br>"
+            f"<strong>Modèle :</strong> {emb} ({licence})<br>"
+            f"<strong>Corpus :</strong> {articles_n} articles<br>"
+            f"<strong>Backend :</strong> {html.escape(backend_label)}<br>"
+            f"<strong>État :</strong> {html.escape(llm_state)}"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+
+def _render_inline_status(health: HealthResponseDTO, backend_label: str) -> None:
+    meta = health.model_metadata
+    emb = html.escape(str(meta.get("embedding_model") or "BM25"))
+    llm_state = "Synthèse IA active" if health.llm_ready else "Articles seuls (hors ligne)"
     st.markdown(
-        '<div class="app-meta-bar">'
-        f"<strong>Profil :</strong> {profile} | "
-        f"<strong>Modèle :</strong> {emb} ({licence}) | "
-        f"<strong>Corpus :</strong> {articles_n} articles | "
-        f"<strong>Backend :</strong> {html.escape(backend_label)} | "
+        '<div class="app-meta-inline">'
+        f"<strong>Profil :</strong> {html.escape(health.profile_name)} · "
+        f"<strong>Modèle :</strong> {emb} · "
+        f"<strong>Corpus :</strong> {health.articles_count} articles · "
+        f"<strong>Backend :</strong> {html.escape(backend_label)} · "
         f"<strong>État :</strong> {html.escape(llm_state)}"
         "</div>",
         unsafe_allow_html=True,
     )
 
 
-def _render_response(resp: AskResponseDTO) -> None:
+def _render_article_card(art, is_cited: bool) -> None:
+    pages = ", ".join(art.pages_pdf) if art.pages_pdf else "n.c."
+    cited_badge = " · <strong>[cité]</strong>" if is_cited else ""
+    hierarchy = " / ".join(part for part in (art.titre, art.chapitre, art.section) if part)
+    safe_hierarchy = html.escape(hierarchy or "Code du travail")
+    safe_text = html.escape(art.texte)
+    st.markdown(
+        '<div class="app-article-card">'
+        f'<div class="app-article-meta"><strong>Article {art.numero}</strong>{cited_badge}'
+        f" · score {art.score:.3f} · {html.escape(pages)}<br>{safe_hierarchy}</div>"
+        f'<div class="app-article-text">{safe_text}</div>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _render_answer_block(resp: AskResponseDTO) -> None:
+    """Affiche les badges, l'avertissement légal en tête puis la réponse."""
     badges = (
         '<div class="app-badges-row">'
         f"{render_status_badge(resp.action)}"
@@ -100,40 +135,43 @@ def _render_response(resp: AskResponseDTO) -> None:
         "</div>"
     )
     st.markdown(badges, unsafe_allow_html=True)
-
     for warn in resp.avertissements:
         st.warning(warn)
-
-    safe_answer = html.escape(resp.reponse).replace("\n", "<br>")
-    st.markdown(
-        f'<div class="app-answer-box">{safe_answer}</div>',
-        unsafe_allow_html=True,
-    )
-
-    if resp.articles:
-        st.subheader("Extraits officiels consultés")
-        for idx, art in enumerate(resp.articles):
-            pages = ", ".join(art.pages_pdf) if art.pages_pdf else "n.c."
-            cites_tag = " [cité]" if art.numero in resp.articles_cites else ""
-            title = (
-                f"Article {art.numero}{cites_tag} | {art.section or art.chapitre} "
-                f"(score {art.score:.3f}, {pages})"
-            )
-            with st.expander(
-                title, expanded=(idx == 0 and resp.mode_effectif == "articles_seulement")
-            ):
-                if art.titre:
-                    st.caption(f"{art.titre} / {art.chapitre}")
-                st.write(art.texte)
-
     st.markdown(render_disclaimer_box(resp.mention_legale), unsafe_allow_html=True)
+    safe_answer = html.escape(resp.reponse).replace("\n", "<br>")
+    st.markdown(f'<div class="app-answer-box">{safe_answer}</div>', unsafe_allow_html=True)
+
+
+def _render_response(resp: AskResponseDTO) -> None:
+    if not resp.articles:
+        _render_answer_block(resp)
+        return
+
+    col_ans, col_arts = st.columns([1.15, 1.0], gap="large")
+    with col_ans:
+        _render_answer_block(resp)
+
+    with col_arts:
+        st.markdown(
+            f'<div class="app-section-title">Extraits officiels consultés ({len(resp.articles)})</div>',
+            unsafe_allow_html=True,
+        )
+        tab_labels = [
+            f"Art. {art.numero} [cité]" if art.numero in resp.articles_cites else f"Art. {art.numero}"
+            for art in resp.articles
+        ]
+        tabs = st.tabs(tab_labels)
+        for tab, art in zip(tabs, resp.articles):
+            with tab:
+                _render_article_card(art, art.numero in resp.articles_cites)
 
 
 def main() -> None:
     """Point d'entrée principal de l'interface Streamlit."""
     st.set_page_config(
         page_title="Code du travail 2026 | Assistant documentaire",
-        layout="centered",
+        layout="wide",
+        initial_sidebar_state="collapsed",
     )
     st.markdown(build_app_css(), unsafe_allow_html=True)
     st.markdown(
@@ -160,9 +198,32 @@ def main() -> None:
         st.stop()
         return
 
-    _render_health_bar(health, backend_label)
+    _render_sidebar_health(health, backend_label)
+    _render_inline_status(health, backend_label)
 
-    ex_cols = st.columns(len(_QUICK_EXAMPLES))
+    mode_labels = {
+        "Complet (avec synthèse IA)": "complet",
+        "Hors connexion (articles seuls)": "articles_seulement",
+    }
+    q_col, mode_col, btn_col = st.columns([5.2, 2.2, 1.1], vertical_alignment="bottom")
+    with q_col:
+        question = st.text_input(
+            "Votre question juridique",
+            key="question_input",
+            placeholder="Exemple : Combien de fois peut-on renouveler une période d'essai ?",
+            max_chars=MAX_QUESTION_LENGTH,
+            help=f"Entre {MIN_QUESTION_LENGTH} et {MAX_QUESTION_LENGTH} caractères, sans données personnelles.",
+        )
+    with mode_col:
+        selected_label = st.selectbox(
+            "Mode de consultation",
+            options=list(mode_labels.keys()),
+            index=0 if health.llm_ready else 1,
+        )
+    with btn_col:
+        submitted = st.button("Rechercher", type="primary", width="stretch")
+
+    ex_cols = st.columns([1.2, 1.35, 1.15, 4.3])
     for col, (label, sample_q) in zip(ex_cols, _QUICK_EXAMPLES):
         with col:
             st.button(
@@ -172,30 +233,6 @@ def main() -> None:
                 on_click=_set_example_question,
                 args=(sample_q,),
             )
-
-    question = st.text_area(
-        "Votre question juridique",
-        key="question_input",
-        placeholder="Exemple : Combien de fois peut-on renouveler une période d'essai ?",
-        max_chars=MAX_QUESTION_LENGTH,
-        height=115,
-        help=f"Entre {MIN_QUESTION_LENGTH} et {MAX_QUESTION_LENGTH} caractères, sans données personnelles.",
-    )
-
-    mode_labels = {
-        "Complet (avec synthèse IA)": "complet",
-        "Hors connexion (articles officiels uniquement)": "articles_seulement",
-    }
-    ctrl_left, ctrl_right = st.columns([3, 1], vertical_alignment="bottom")
-    with ctrl_left:
-        selected_label = st.radio(
-            "Mode de consultation",
-            options=list(mode_labels.keys()),
-            index=0 if health.llm_ready else 1,
-            horizontal=True,
-        )
-    with ctrl_right:
-        submitted = st.button("Rechercher", type="primary", width="stretch")
 
     mode_value: ServiceMode = mode_labels[selected_label]  # type: ignore[assignment]
 
