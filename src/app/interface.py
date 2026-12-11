@@ -13,6 +13,8 @@ from src.app.client import (
 )
 from src.app.design_system import (
     build_app_css,
+    format_search_spinner_message,
+    partition_articles_by_relevance,
     render_confidence_chip,
     render_disclaimer_box,
     render_header,
@@ -25,7 +27,11 @@ from src.app.schemas import (
     ServiceMode,
 )
 from src.app.service import AssistantService
-from src.common.constants import DEFAULT_TOP_K, MAX_QUESTION_LENGTH, MIN_QUESTION_LENGTH
+from src.common.constants import (
+    DEFAULT_TOP_K,
+    MAX_QUESTION_LENGTH,
+    MIN_QUESTION_LENGTH,
+)
 from src.generation.safety import validate_question_text
 
 _QUICK_EXAMPLES: tuple[tuple[str, str], ...] = (
@@ -109,15 +115,16 @@ def _render_inline_status(health: HealthResponseDTO, backend_label: str) -> None
     )
 
 
-def _render_article_card(art, is_cited: bool) -> None:
+def _render_article_card(art, is_cited: bool, *, is_low_relevance: bool = False) -> None:
     pages = ", ".join(art.pages_pdf) if art.pages_pdf else "n.c."
     cited_badge = " · <strong>[cité]</strong>" if is_cited else ""
+    low_rel_badge = " · <em>[peu pertinent]</em>" if is_low_relevance else ""
     hierarchy = " / ".join(part for part in (art.titre, art.chapitre, art.section) if part)
     safe_hierarchy = html.escape(hierarchy or "Code du travail")
     safe_text = html.escape(art.texte)
     st.markdown(
         '<div class="app-article-card">'
-        f'<div class="app-article-meta"><strong>Article {art.numero}</strong>{cited_badge}'
+        f'<div class="app-article-meta"><strong>Article {art.numero}</strong>{cited_badge}{low_rel_badge}'
         f" · score {art.score:.3f} · {html.escape(pages)}<br>{safe_hierarchy}</div>"
         f'<div class="app-article-text">{safe_text}</div>'
         "</div>",
@@ -152,18 +159,36 @@ def _render_response(resp: AskResponseDTO) -> None:
         _render_answer_block(resp)
 
     with col_arts:
+        relevant, low_relevance = partition_articles_by_relevance(
+            resp.articles, resp.articles_cites
+        )
         st.markdown(
-            f'<div class="app-section-title">Extraits officiels consultés ({len(resp.articles)})</div>',
+            f'<div class="app-section-title">Extraits officiels pertinents ({len(relevant)})</div>',
             unsafe_allow_html=True,
         )
-        tab_labels = [
-            f"Art. {art.numero} [cité]" if art.numero in resp.articles_cites else f"Art. {art.numero}"
-            for art in resp.articles
-        ]
-        tabs = st.tabs(tab_labels)
-        for tab, art in zip(tabs, resp.articles):
-            with tab:
-                _render_article_card(art, art.numero in resp.articles_cites)
+        if relevant:
+            tab_labels = [
+                (
+                    f"Art. {art.numero} [cité]"
+                    if art.numero in resp.articles_cites
+                    else f"Art. {art.numero}"
+                )
+                for art in relevant
+            ]
+            tabs = st.tabs(tab_labels)
+            for tab, art in zip(tabs, relevant):
+                with tab:
+                    _render_article_card(art, art.numero in resp.articles_cites)
+        else:
+            st.caption("Aucun extrait au-dessus du seuil de pertinence.")
+
+        if low_relevance:
+            with st.expander(
+                f"Autres extraits peu pertinents ({len(low_relevance)})",
+                expanded=False,
+            ):
+                for art in low_relevance:
+                    _render_article_card(art, False, is_low_relevance=True)
 
 
 def main() -> None:
@@ -241,7 +266,12 @@ def main() -> None:
         if not check.allowed:
             st.warning(check.user_message)
         else:
-            with st.spinner(f"Recherche dans les {health.articles_count} articles officiels..."):
+            spinner_msg = format_search_spinner_message(
+                health.articles_count,
+                mode_value,
+                health.model_metadata,
+            )
+            with st.spinner(spinner_msg):
                 try:
                     response = backend.ask(question, mode=mode_value, top_k=DEFAULT_TOP_K)
                 except ValueError as exc:

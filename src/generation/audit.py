@@ -6,11 +6,16 @@ import logging
 from logging.handlers import RotatingFileHandler
 import threading
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from src.common.constants import DEFAULT_LOG_RETENTION_DAYS
+from src.common.io import purge_expired_jsonl_records
 from src.common.paths import DEFAULT_LLM_AUDIT_PATH, DEFAULT_LLM_LOG_PATH
 from src.generation.schemas import LLMAuditRecordDTO
+
+logger = logging.getLogger(__name__)
 
 
 def configure_llm_file_logging(
@@ -45,16 +50,45 @@ def configure_llm_file_logging(
 class JsonlLLMAuditLogger:
     """Enregistre chaque décision et tentative LLM au format JSONL."""
 
-    def __init__(self, path: Path = DEFAULT_LLM_AUDIT_PATH) -> None:
-        self.path = path
+    def __init__(
+        self,
+        path: Path = DEFAULT_LLM_AUDIT_PATH,
+        *,
+        retention_days: int = DEFAULT_LOG_RETENTION_DAYS,
+    ) -> None:
+        if retention_days < 0:
+            raise ValueError("retention_days doit être supérieur ou égal à 0.")
+        self.path = Path(path)
+        self.retention_days = retention_days
         self._lock = threading.Lock()
+
+    def purge_expired(self, *, now: datetime | None = None) -> int:
+        """Purge les enregistrements LLM plus anciens que retention_days."""
+        try:
+            with self._lock:
+                return purge_expired_jsonl_records(
+                    self.path,
+                    retention_days=self.retention_days,
+                    now=now,
+                )
+        except OSError as exc:
+            logger.warning("Impossible de purger le journal LLM dans %s : %s", self.path, exc)
+            return 0
 
     def record(self, entry: LLMAuditRecordDTO) -> None:
         line = entry.model_dump_json() + "\n"
-        with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(line)
+        try:
+            with self._lock:
+                if self.path.exists() and self.retention_days > 0:
+                    purge_expired_jsonl_records(
+                        self.path,
+                        retention_days=self.retention_days,
+                    )
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with self.path.open("a", encoding="utf-8") as handle:
+                    handle.write(line)
+        except OSError as exc:
+            logger.warning("Impossible d'écrire le journal LLM dans %s : %s", self.path, exc)
 
     def read_records(self) -> list[LLMAuditRecordDTO]:
         if not self.path.exists():

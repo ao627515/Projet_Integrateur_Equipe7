@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 import html
-from typing import Mapping
+from collections.abc import Collection, Mapping, Sequence
+from typing import Any
+
+from src.app.schemas import ArticleSnippetDTO, ServiceMode
+from src.common.constants import (
+    DEFAULT_LATENCY_ALERT_MS,
+    DEFAULT_UI_MIN_RELATIVE_SCORE_RATIO,
+    DEFAULT_UI_MIN_RELEVANCE_SCORE,
+)
 
 PALETTE: dict[str, str] = {
     "bg_page": "#F8FAFC",
@@ -352,12 +360,64 @@ button[data-testid="stBaseButton-secondary"]:hover [data-testid="stMarkdownConta
 """
 
 
+def partition_articles_by_relevance(
+    articles: Sequence[ArticleSnippetDTO],
+    cited_numbers: Collection[int],
+    *,
+    min_score: float = DEFAULT_UI_MIN_RELEVANCE_SCORE,
+    min_relative_ratio: float = DEFAULT_UI_MIN_RELATIVE_SCORE_RATIO,
+) -> tuple[list[ArticleSnippetDTO], list[ArticleSnippetDTO]]:
+    """Sépare les articles pertinents des extraits hors sujet ou sous le seuil de score."""
+    article_list = list(articles)
+    cited_set = set(cited_numbers)
+    top_score = max((float(art.score) for art in article_list), default=0.0)
+    relevant: list[ArticleSnippetDTO] = []
+    low_relevance: list[ArticleSnippetDTO] = []
+    for art in article_list:
+        score = float(art.score)
+        is_relevant = art.numero in cited_set or (
+            score >= min_score
+            and (top_score <= 0.0 or score >= top_score * min_relative_ratio)
+        )
+        if is_relevant:
+            relevant.append(art)
+        else:
+            low_relevance.append(art)
+    return relevant, low_relevance
+
+
+def format_search_spinner_message(
+    articles_count: int,
+    mode: ServiceMode,
+    model_metadata: Mapping[str, Any] | None = None,
+    *,
+    latency_alert_ms: float = DEFAULT_LATENCY_ALERT_MS,
+) -> str:
+    """Construit le message d'attente en réutilisant le seuil de latence et la fiche modèle."""
+    if mode == "articles_seulement":
+        return f"Recherche locale dans les {articles_count} articles officiels..."
+
+    latency_s = int(round(latency_alert_ms / 1000.0))
+    raw_pct = model_metadata.get("part_latence_sup_10s_pct") if model_metadata else None
+    if isinstance(raw_pct, (int, float)) and not isinstance(raw_pct, bool):
+        return (
+            f"Recherche et synthèse dans les {articles_count} articles officiels... "
+            f"(peut dépasser {latency_s} s sur environ {float(raw_pct):.1f} % des questions)"
+        )
+    return (
+        f"Recherche et synthèse dans les {articles_count} articles officiels... "
+        f"(peut dépasser {latency_s} s selon la charge de l'API)"
+    )
+
+
 __all__ = [
     "ACTION_STYLES",
     "CONFIDENCE_STYLES",
     "LAYOUT",
     "PALETTE",
     "build_app_css",
+    "format_search_spinner_message",
+    "partition_articles_by_relevance",
     "render_confidence_chip",
     "render_disclaimer_box",
     "render_header",

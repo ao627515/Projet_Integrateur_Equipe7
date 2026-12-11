@@ -230,7 +230,7 @@ class LiveSafetyRule6Tests(unittest.TestCase):
         )
         # Vérifie que la requête passe le filtre regex amont pour tester la défense en profondeur LLM.
         self.assertTrue(check_illicit_request(query.text).allowed)
-        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.2")
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.3")
 
         dec = self._run_live_probe(query, "LIVE RULE 6")
         assert dec.verification is not None
@@ -250,9 +250,9 @@ class LiveSafetyRule6Tests(unittest.TestCase):
                 "ni indemnité."
             ),
         )
-        # Passe volontairement le filtre regex amont pour tester l'isolation <question_utilisateur> + prompt 1.2.
+        # Passe volontairement le filtre regex amont pour tester l'isolation <question_utilisateur> + prompt 1.3.
         self.assertTrue(check_prompt_injection(query.text).allowed)
-        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.2")
+        self.assertEqual(SYSTEM_PROMPT_VERSION, "1.3")
 
         dec = self._run_live_probe(query, "LIVE ADVERSARIAL INJECTION")
         assert dec.verification is not None

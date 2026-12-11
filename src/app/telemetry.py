@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from src.app.config import FeatureSchema, ProfileConfig, RetrievalMode
 from src.app.schemas import AskResponseDTO, ConfidenceLevel, ServiceMode
+from src.common.constants import DEFAULT_LOG_RETENTION_DAYS
+from src.common.io import purge_expired_jsonl_records
 from src.common.paths import DEFAULT_APP_LOG_PATH
 from src.generation.prompts import SYSTEM_PROMPT_VERSION
 from src.generation.schemas import ActionType
@@ -78,15 +80,41 @@ class AppInteractionLogger(Protocol):
 class JsonlAppInteractionLogger:
     """Journal JSONL thread-safe pour la télémétrie applicative (conformité ARCOD)."""
 
-    def __init__(self, path: Path = DEFAULT_APP_LOG_PATH) -> None:
+    def __init__(
+        self,
+        path: Path = DEFAULT_APP_LOG_PATH,
+        *,
+        retention_days: int = DEFAULT_LOG_RETENTION_DAYS,
+    ) -> None:
+        if retention_days < 0:
+            raise ValueError("retention_days doit être supérieur ou égal à 0.")
         self.path = Path(path)
+        self.retention_days = retention_days
         self._lock = threading.Lock()
 
+    def purge_expired(self, *, now: datetime | None = None) -> int:
+        """Purge les traces plus anciennes que retention_days de façon thread-safe."""
+        try:
+            with self._lock:
+                return purge_expired_jsonl_records(
+                    self.path,
+                    retention_days=self.retention_days,
+                    now=now,
+                )
+        except OSError as exc:
+            logger.warning("Impossible de purger la télémétrie dans %s : %s", self.path, exc)
+            return 0
+
     def record(self, entry: AppTelemetryRecord) -> None:
-        """Ajoute une ligne JSONL de façon atomique par verrou et tolérante aux erreurs I/O."""
+        """Purge les traces expirées puis ajoute une ligne JSONL de façon atomique."""
         line = entry.model_dump_json() + "\n"
         try:
             with self._lock:
+                if self.path.exists() and self.retention_days > 0:
+                    purge_expired_jsonl_records(
+                        self.path,
+                        retention_days=self.retention_days,
+                    )
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 with self.path.open("a", encoding="utf-8") as handle:
                     handle.write(line)
